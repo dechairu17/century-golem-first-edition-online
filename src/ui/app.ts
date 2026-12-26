@@ -1210,7 +1210,7 @@ export class App {
             ${renderMerchantEffect(slot.card)}
             ${
               bonusTotal > 0
-                ? `<div style="border-left:1px solid rgba(255,255,255,0.16);padding-left:12px">
+                ? `<div style="border-left:1.5px solid rgba(30,41,82,0.14);padding-left:12px">
                     <div style="font-size:11px;color:var(--gold-light);margin-bottom:4px">Bonus:</div>
                     ${renderCrystalCluster(slot.crystals, 18)}
                   </div>`
@@ -1248,7 +1248,7 @@ export class App {
                   ).join('')}
                 </div>
               `
-              : `<div style="text-align:center;color:#a7f3d0;font-size:13px;font-weight:700">✓ Semua pembayaran sudah dipilih!</div>`
+              : `<div style="text-align:center;color:#047857;font-size:13px;font-weight:800">✓ Semua pembayaran sudah dipilih!</div>`
           }
 
           <div class="modal-actions">
@@ -1289,7 +1289,7 @@ export class App {
           </div>
           ${
             triggersEnd
-              ? `<div class="status-banner" style="background:rgba(240,98,182,0.18);border-color:rgba(240,98,182,0.55);color:#fbcfe8">
+              ? `<div class="status-banner" style="background:#fce7f3;border-color:#ec4899;color:#9d174d">
                   🔥 Ini adalah Golem ke-${s.targetGolemCount} kamu dan akan memicu <b>putaran terakhir</b>!
                 </div>`
               : ''

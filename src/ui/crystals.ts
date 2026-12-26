@@ -1,10 +1,10 @@
 import { CRYSTALS, CRYSTAL_LABEL, type Crystal, type CrystalPool, type GolemArtKey, type MerchantCard } from '../game/types';
 
 export const CRYSTAL_COLORS: Record<Crystal, { main: string; light: string; dark: string; glow: string }> = {
-  yellow: { main: '#f5c542', light: '#fff3a8', dark: '#b37b09', glow: 'rgba(245, 197, 66, 0.55)' },
-  green: { main: '#2fd08a', light: '#a7ffda', dark: '#0b6e44', glow: 'rgba(47, 208, 138, 0.55)' },
-  blue: { main: '#42a5f5', light: '#b6e2ff', dark: '#0c4fa3', glow: 'rgba(66, 165, 245, 0.55)' },
-  pink: { main: '#f062b6', light: '#ffc0e7', dark: '#941763', glow: 'rgba(240, 98, 182, 0.55)' },
+  yellow: { main: '#f59e0b', light: '#fef08a', dark: '#b45309', glow: 'rgba(245, 158, 11, 0.55)' },
+  green: { main: '#10b981', light: '#6ee7b7', dark: '#047857', glow: 'rgba(16, 185, 129, 0.55)' },
+  blue: { main: '#0ea5e9', light: '#7dd3fc', dark: '#0369a1', glow: 'rgba(14, 165, 233, 0.55)' },
+  pink: { main: '#ec4899', light: '#f9a8d4', dark: '#9d174d', glow: 'rgba(236, 72, 153, 0.55)' },
 };
 
 export function crystalSvg(crystal: Crystal, size = 22): string {
@@ -66,8 +66,8 @@ export function renderUpgradeIcon(steps: number): string {
     .map(
       () => `<span class="upg-cube">
         <svg width="20" height="20" viewBox="0 0 24 24">
-          <polygon points="12,3 21,9 18,21 6,21 3,9" fill="rgba(255,255,255,0.12)" stroke="#e2b857" stroke-width="1.8"/>
-          <path d="M12 16V8M12 8l-3.5 3.5M12 8l3.5 3.5" stroke="#ffe58f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <polygon points="12,3 21,9 18,21 6,21 3,9" fill="rgba(255,255,255,0.65)" stroke="#059669" stroke-width="1.9"/>
+          <path d="M12 16V8M12 8l-3.5 3.5M12 8l3.5 3.5" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         </svg>
       </span>`,
     )
@@ -102,10 +102,10 @@ export function golemArtUrl(art: GolemArtKey): string {
 }
 
 export const AVATAR_COLORS = [
-  '#f5c542',
-  '#2fd08a',
-  '#42a5f5',
-  '#f062b6',
-  '#a78bfa',
-  '#fb923c',
+  '#fde047',
+  '#6ee7b7',
+  '#7dd3fc',
+  '#f9a8d4',
+  '#c4b5fd',
+  '#fdba74',
 ];

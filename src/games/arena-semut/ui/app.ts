@@ -483,6 +483,57 @@ export class ArenaSemutApp {
       }
     }
     tctx.putImageData(img, 0, 0);
+
+    // Classic hand-painted surface details (grass tufts, tiny flowers/mushrooms/pebbles)
+    tctx.save();
+    for (let x = 14; x < WORLD_W - 14; x += 18 + Math.floor(rng() * 14)) {
+      let sy = -1;
+      for (let y = 40; y < WORLD_H - 10; y++) {
+        if (this.mask[y * WORLD_W + x] === 1) {
+          sy = y;
+          break;
+        }
+      }
+      if (sy < 0) continue;
+
+      if (this.mapId === 'meadow') {
+        tctx.strokeStyle = rng() > 0.4 ? '#22c55e' : '#16a34a';
+        tctx.lineWidth = 2;
+        tctx.beginPath();
+        tctx.moveTo(x, sy + 1);
+        tctx.lineTo(x - 4, sy - 6 - rng() * 5);
+        tctx.moveTo(x, sy + 1);
+        tctx.lineTo(x + 3, sy - 5 - rng() * 5);
+        tctx.stroke();
+        if (rng() > 0.68) {
+          tctx.fillStyle = rng() > 0.5 ? '#fde047' : '#f9a8d4';
+          tctx.beginPath();
+          tctx.arc(x + 2, sy - 7, 2.8, 0, Math.PI * 2);
+          tctx.fill();
+        }
+      } else if (this.mapId === 'mushroom') {
+        if (rng() > 0.55) {
+          tctx.fillStyle = '#fef3c7';
+          tctx.fillRect(x - 1.5, sy - 6, 3, 7);
+          tctx.fillStyle = rng() > 0.5 ? '#ec4899' : '#a855f7';
+          tctx.beginPath();
+          tctx.arc(x, sy - 6, 5.5, Math.PI, 0);
+          tctx.closePath();
+          tctx.fill();
+        } else {
+          tctx.fillStyle = '#c4b5fd';
+          tctx.beginPath();
+          tctx.arc(x, sy - 1, 2.2, 0, Math.PI * 2);
+          tctx.fill();
+        }
+      } else {
+        tctx.fillStyle = rng() > 0.5 ? '#b45309' : '#78350f';
+        tctx.beginPath();
+        tctx.ellipse(x, sy + 1, 4 + rng() * 3, 2.5, 0, 0, Math.PI * 2);
+        tctx.fill();
+      }
+    }
+    tctx.restore();
   }
 
   private isMyControl(): boolean {
@@ -1071,6 +1122,18 @@ export class ArenaSemutApp {
       ctx.fill();
     }
 
+    // Distant parallax mountain silhouettes (classic Flash web-game depth!)
+    ctx.fillStyle = this.mapId === 'canyon' ? 'rgba(180,83,9,0.22)' : this.mapId === 'mushroom' ? 'rgba(109,40,217,0.20)' : 'rgba(14,116,144,0.18)';
+    ctx.beginPath();
+    ctx.moveTo(0, WORLD_H);
+    ctx.lineTo(0, 420);
+    ctx.quadraticCurveTo(180, 270, 380, 395);
+    ctx.quadraticCurveTo(600, 235, 830, 375);
+    ctx.quadraticCurveTo(1040, 260, WORLD_W, 400);
+    ctx.lineTo(WORLD_W, WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.drawImage(this.terrainCanvas, 0, 0);
 
     // Aim dotted preview
@@ -1517,19 +1580,45 @@ export class ArenaSemutApp {
   private renderForgeTab(): string {
     const info = getForgeInfo(this.profile.forgeLevel);
     return `
-      <div class="as-forge-box">
-        <div>
-          <div style="font-size:11px;font-weight:800;color:#92400e;text-transform:uppercase">Ruang Tempa Senjata</div>
-          <div class="as-forge-level">+${this.profile.forgeLevel} <small style="font-size:13px;color:#64748b">(${info.auraLabel})</small></div>
-          <div style="font-size:12px;font-weight:700;color:#78350f;margin-top:3px">
-            Bonus ATK: <b>+${this.profile.forgeLevel * 6}%</b> · Peluang Sukses: <b>${Math.round(info.successRate * 100)}%</b>
-          </div>
+      <div class="as-plaza-stage">
+        <div class="as-pedestal">
+          <svg width="130" height="106" viewBox="0 0 130 106" aria-label="Preview Karakter Semut">
+            ${this.profile.forgeLevel >= 3 ? `<circle cx="65" cy="56" r="42" fill="none" stroke="${info.auraColor}" stroke-width="5" opacity="0.55" stroke-dasharray="8 5"/>` : ''}
+            ${this.profile.pet !== 'none' ? `<circle cx="28" cy="34" r="10" fill="${PETS[this.profile.pet].color}" stroke="#1e1b4b" stroke-width="2"/><circle cx="31" cy="32" r="2.5" fill="#fff"/>` : ''}
+            ${this.profile.wing !== 'none' ? `<ellipse cx="42" cy="56" rx="18" ry="9" transform="rotate(-28 42 56)" fill="${WINGS[this.profile.wing].color}" stroke="#334155" stroke-width="2"/>` : ''}
+            <ellipse cx="52" cy="66" rx="14" ry="11" fill="${this.profile.bodyColor}" stroke="#1e1b4b" stroke-width="2.5"/>
+            <circle cx="68" cy="52" r="18" fill="${this.profile.bodyColor}" stroke="#1e1b4b" stroke-width="2.5"/>
+            <path d="M70,35 Q76,22 86,25" fill="none" stroke="#1e1b4b" stroke-width="2.4" stroke-linecap="round"/>
+            ${
+              this.profile.hat === 'crown'
+                ? `<path d="M56,42 L57,26 L64,34 L69,22 L74,34 L81,26 L81,42 Z" fill="#fbbf24" stroke="#1e1b4b" stroke-width="2"/>`
+                : this.profile.hat === 'wizard'
+                  ? `<path d="M51,42 L85,42 L69,16 Z" fill="#6d28d9" stroke="#1e1b4b" stroke-width="2.2"/>`
+                  : this.profile.hat === 'bandana'
+                    ? `<rect x="52" y="38" width="33" height="7" rx="3" fill="#e11d48" stroke="#1e1b4b" stroke-width="2"/>`
+                    : `<path d="M56,42 A16,14 0 0 1 80,42 Z" fill="#fde047" stroke="#1e1b4b" stroke-width="2.2"/>`
+            }
+            <circle cx="75" cy="52" r="6" fill="#fff"/><circle cx="77" cy="52" r="3" fill="#0f172a"/><circle cx="75.5" cy="50.5" r="1.3" fill="#fff"/>
+            <line x1="54" y1="77" x2="50" y2="90" stroke="#1e1b4b" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="66" y1="70" x2="66" y2="90" stroke="#1e1b4b" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="74" y1="68" x2="78" y2="90" stroke="#1e1b4b" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+          <span class="as-pedestal-name">${escapeHtml(this.myName)} +${this.profile.forgeLevel}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
-          <span style="font-size:11.5px;font-weight:800;color:#78350f">Biaya: 💎 ${info.stoneCost} Batu · 🪙 ${info.coinCost} Koin</span>
-          <button class="btn-gold" data-as="do-forge" ${this.profile.forgeLevel >= 12 ? 'disabled' : ''}>
-            ${this.profile.forgeLevel >= 12 ? 'Maksimal +12!' : `Tempa ke +${this.profile.forgeLevel + 1} ⚒️`}
-          </button>
+        <div class="as-forge-box" style="margin-bottom:0">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#92400e;text-transform:uppercase">Ruang Tempa Senjata</div>
+            <div class="as-forge-level">+${this.profile.forgeLevel} <small style="font-size:13px;color:#64748b">(${info.auraLabel})</small></div>
+            <div style="font-size:12px;font-weight:700;color:#78350f;margin-top:3px">
+              Bonus ATK: <b>+${this.profile.forgeLevel * 6}%</b> · Peluang Sukses: <b>${Math.round(info.successRate * 100)}%</b>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+            <span style="font-size:11.5px;font-weight:800;color:#78350f">Biaya: 💎 ${info.stoneCost} Batu · 🪙 ${info.coinCost} Koin</span>
+            <button class="btn-gold" data-as="do-forge" ${this.profile.forgeLevel >= 12 ? 'disabled' : ''}>
+              ${this.profile.forgeLevel >= 12 ? 'Maksimal +12!' : `Tempa ke +${this.profile.forgeLevel + 1} ⚒️`}
+            </button>
+          </div>
         </div>
       </div>
       ${this.forgeMsg ? `<div class="status-banner ${this.forgeOk ? '' : 'error'}" style="margin:0 0 12px">${escapeHtml(this.forgeMsg)}</div>` : ''}
@@ -1629,15 +1718,17 @@ export class ArenaSemutApp {
       <div class="as-shell">
         <header class="as-hud">
           <div class="as-hud-left">
-            <button class="btn-icon btn-sm" data-as="hub">🏠 Katalog</button>
+            <button class="as-hud-btn" data-as="hub">🏠 Katalog</button>
             <span class="as-brand">ARENA SEMUT</span>
-            <span class="hud-pill">${MAPS[this.mapId].name}</span>
-            <span class="as-wind-pill" id="as-wind-el"></span>
-            <span class="as-timer-pill" id="as-timer-el"></span>
+            <span class="hud-pill" style="background:#451a03;color:#fde68a;border-color:#d97706">${MAPS[this.mapId].name}</span>
+          </div>
+          <div class="as-hud-center">
+            <span class="as-wind-dial" id="as-wind-el"></span>
+            <span class="as-timer-orb" id="as-timer-el"></span>
           </div>
           <div class="as-hud-right">
-            <button class="btn-icon btn-sm" data-as="mute">${isArenaMuted() ? '🔇' : '🔊'}</button>
-            <button class="btn-icon btn-sm" data-as="leave-game">🚪 Keluar</button>
+            <button class="as-hud-btn" data-as="mute">${isArenaMuted() ? '🔇 Suara' : '🔊 Suara'}</button>
+            <button class="as-hud-btn" data-as="leave-game">🚪 Keluar</button>
           </div>
         </header>
 
@@ -1665,8 +1756,8 @@ export class ArenaSemutApp {
             </svg>
             <div class="as-angle-val" id="as-angle-el">45°</div>
             <div class="as-angle-btns">
-              <button class="btn-secondary btn-sm" data-as="ang-down">−</button>
-              <button class="btn-secondary btn-sm" data-as="ang-up">+</button>
+              <button class="as-mini-btn" data-as="ang-down">−</button>
+              <button class="as-mini-btn" data-as="ang-up">+</button>
             </div>
           </div>
 
@@ -1707,9 +1798,9 @@ export class ArenaSemutApp {
           </div>
 
           <div class="as-fire-col">
-            <div style="display:flex;gap:4px">
-              <button class="btn-secondary btn-sm" id="as-walk-left">◀</button>
-              <button class="btn-secondary btn-sm" id="as-walk-right">▶</button>
+            <div style="display:flex;gap:5px">
+              <button class="as-mini-btn" id="as-walk-left">◀</button>
+              <button class="as-mini-btn" id="as-walk-right">▶</button>
             </div>
             <button class="as-fire-btn" id="as-fire-btn">TEMBAK!</button>
           </div>
@@ -1854,16 +1945,19 @@ export class ArenaSemutApp {
     hatSel?.addEventListener('change', () => {
       this.profile.hat = hatSel.value as HatId;
       saveProfile(this.profile);
+      this.render();
     });
     const wingSel = this.root.querySelector<HTMLSelectElement>('#as-wing-sel');
     wingSel?.addEventListener('change', () => {
       this.profile.wing = wingSel.value as WingId;
       saveProfile(this.profile);
+      this.render();
     });
     const petSel = this.root.querySelector<HTMLSelectElement>('#as-pet-sel');
     petSel?.addEventListener('change', () => {
       this.profile.pet = petSel.value as PetId;
       saveProfile(this.profile);
+      this.render();
     });
     const jc = this.root.querySelector<HTMLInputElement>('#as-join-code');
     jc?.addEventListener('input', () => (this.joinCode = jc.value.toUpperCase()));

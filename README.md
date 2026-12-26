@@ -10,8 +10,16 @@ Versi web digital bergaya **fantasi kristal & golem** untuk dimainkan bersama te
   - Bonus koin **Copper (3★)** di slot 1 & **Silver (1★)** di slot 2 (stok `2 × jumlah pemain`).
   - Akhir permainan: **6 kartu Golem** (2–3 pemain) atau **5 kartu Golem** (4–5 pemain), selesaikan putaran, hitung poin + 1 poin per kristal non-Kuning, *tie-breaker* giliran lebih belakang.
 - **Mode Bermain**:
-  - **Lokal / Gantian 1 Layar** + campuran **Bot AI**.
-  - **Online Multiplayer** via **PeerJS (WebRTC)** dengan kode room 5 huruf & link undangan `?room=XXXXX` (host-authoritative + bisa tambah Bot AI di dalam room!).
+  - **Lokal / Gantian 1 Layar** + campuran **Bot AI** dengan **pop-up aksi & jeda giliran yang bisa diatur** (`Lambat 3.2d` / `Normal 2.2d` / `Cepat 1.2d`).
+  - **Online Multiplayer**: mendukung **Supabase Realtime** (direkomendasikan — bebas error *host tidak ditemukan*, stabil di semua jaringan HP/Wi-Fi, **tanpa perlu buat tabel SQL!**) dengan fallback otomatis ke **PeerJS WebRTC**.
+
+## Setup Supabase Realtime di Vercel (Gratis, Tanpa SQL!)
+1. Buat project gratis di [supabase.com](https://supabase.com).
+2. Buka **Project Settings → API**, lalu salin **Project URL** dan **anon public key**.
+3. Di [Vercel](https://vercel.com), buka project `century-golem-first-edition-online` → **Settings → Environment Variables**, tambahkan:
+   - `VITE_SUPABASE_URL` = Project URL Supabase kamu
+   - `VITE_SUPABASE_ANON_KEY` = anon public key Supabase kamu
+4. Buka tab **Deployments** → **Redeploy** agar env var terbaca. Selesai! (Game otomatis menampilkan badge `Server: Supabase Realtime`.)
 - **Tampilan & Audio**:
   - Ilustrasi meja batu arkan & 5 jenis golem kristal orisinal di `public/art/`.
   - Efek suara chime kristal/kartu/koin berbasis Web Audio API (bisa di-mute).

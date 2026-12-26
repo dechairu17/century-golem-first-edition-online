@@ -2,6 +2,7 @@ import {
   CRYSTAL_LABEL,
   CRYSTAL_NEXT,
   CRYSTALS,
+  type ActionEvent,
   type Crystal,
   type CrystalPool,
   type GameAction,
@@ -184,6 +185,7 @@ export function createInitialState(configs: PlayerConfig[], gameId = `game-${Dat
     scores: null,
     winnerId: null,
     lastActionId: 1,
+    lastEvent: null,
     lastHighlight: null,
   };
 
@@ -209,6 +211,22 @@ function pushLog(
   if (state.log.length > 60) {
     state.log.length = 60;
   }
+}
+
+function setLastEvent(
+  state: GameState,
+  player: PlayerState,
+  event: Omit<ActionEvent, 'id' | 'turn' | 'playerId' | 'playerName' | 'playerColor' | 'isBot'>,
+) {
+  state.lastEvent = {
+    id: state.lastActionId,
+    turn: state.turnNumber,
+    playerId: player.id,
+    playerName: player.name,
+    playerColor: player.avatarColor,
+    isBot: player.isBot,
+    ...event,
+  };
 }
 
 function advanceTurn(state: GameState) {
@@ -298,6 +316,12 @@ export function applyAction(
       active.caravan = addPools(active.caravan, card.gain);
       state.lastHighlight = { type: 'player', playerId: active.id, label: `+${formatPoolShort(card.gain)}` };
       pushLog(state, active, `memainkan "${card.name}" (+${formatPoolShort(card.gain)}).`, 'play');
+      setLastEvent(state, active, {
+        kind: 'produce',
+        badge: 'Hasilkan Kristal',
+        cardName: card.name,
+        gain: { ...card.gain },
+      });
       finishPlayerAction(state, active);
       return { ok: true, state };
     }
@@ -323,6 +347,12 @@ export function applyAction(
           : 'tanpa upgrade';
       state.lastHighlight = { type: 'player', playerId: active.id, label: `↑${action.steps.length}` };
       pushLog(state, active, `memainkan "${card.name}" — ${desc}.`, 'play');
+      setLastEvent(state, active, {
+        kind: 'upgrade',
+        badge: 'Upgrade Kristal',
+        cardName: card.name,
+        steps: [...action.steps],
+      });
       finishPlayerAction(state, active);
       return { ok: true, state };
     }
@@ -348,6 +378,14 @@ export function applyAction(
         `menukar "${card.name}" (${action.times}×): ${formatPoolShort(card.from)} → ${formatPoolShort(card.to)}.`,
         'play',
       );
+      setLastEvent(state, active, {
+        kind: 'trade',
+        badge: action.times > 1 ? `Tukar ${action.times}×` : 'Tukar Kristal',
+        cardName: card.name,
+        cost: { ...card.from },
+        gain: { ...card.to },
+        times: action.times,
+      });
       finishPlayerAction(state, active);
       return { ok: true, state };
     }
@@ -385,6 +423,13 @@ export function applyAction(
       const payText = marketIndex > 0 ? ` (bayar ${formatPoolShort(costPool)})` : ' (gratis)';
       state.lastHighlight = { type: 'market', index: marketIndex, label: slot.card.name };
       pushLog(state, active, `mengambil kartu "${slot.card.name}"${payText}${bonusText}.`, 'acquire');
+      setLastEvent(state, active, {
+        kind: 'acquire',
+        badge: 'Ambil Kartu Pasar',
+        cardName: slot.card.name,
+        cost: marketIndex > 0 ? { ...costPool } : undefined,
+        bonus: bonusTotal > 0 ? { ...slot.crystals } : undefined,
+      });
       finishPlayerAction(state, active);
       return { ok: true, state };
     }
@@ -398,6 +443,11 @@ export function applyAction(
       active.discard = [];
       state.lastHighlight = { type: 'player', playerId: active.id, label: 'Istirahat' };
       pushLog(state, active, `beristirahat & menarik ${count} kartu kembali ke tangan.`, 'rest');
+      setLastEvent(state, active, {
+        kind: 'rest',
+        badge: 'Istirahat',
+        restCount: count,
+      });
       finishPlayerAction(state, active);
       return { ok: true, state };
     }
@@ -439,9 +489,11 @@ export function applyAction(
         'claim',
       );
 
+      let triggeredFinal = false;
       if (active.claimedGolems.length >= state.targetGolemCount && !state.finalRoundTriggered) {
         state.finalRoundTriggered = true;
         state.finalRoundTriggeredBy = active.id;
+        triggeredFinal = true;
         pushLog(
           state,
           null,
@@ -449,6 +501,17 @@ export function applyAction(
           'system',
         );
       }
+
+      setLastEvent(state, active, {
+        kind: 'claim',
+        badge: 'Klaim Golem!',
+        cardName: golem.name,
+        golemArt: golem.art,
+        golemPoints: golem.points,
+        cost: { ...golem.cost },
+        coin,
+        triggersFinalRound: triggeredFinal,
+      });
 
       finishPlayerAction(state, active);
       return { ok: true, state };
@@ -470,6 +533,11 @@ export function applyAction(
       }
       active.caravan = subPools(active.caravan, action.crystals);
       pushLog(state, active, `membuang kelebihan ${formatPoolShort(action.crystals)} (batas 10).`, 'discard');
+      setLastEvent(state, active, {
+        kind: 'discard',
+        badge: 'Buang Kelebihan',
+        cost: { ...action.crystals },
+      });
       advanceTurn(state);
       return { ok: true, state };
     }

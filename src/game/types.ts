@@ -108,6 +108,28 @@ export interface ScoreBreakdown {
   rank: number;
 }
 
+export interface ActionEvent {
+  id: number;
+  turn: number;
+  playerId: string;
+  playerName: string;
+  playerColor: string;
+  isBot: boolean;
+  kind: 'produce' | 'upgrade' | 'trade' | 'acquire' | 'rest' | 'claim' | 'discard';
+  badge: string;
+  cardName?: string;
+  gain?: Partial<CrystalPool>;
+  cost?: Partial<CrystalPool>;
+  bonus?: Partial<CrystalPool>;
+  steps?: Crystal[];
+  times?: number;
+  restCount?: number;
+  golemArt?: GolemArtKey;
+  golemPoints?: number;
+  coin?: 'copper' | 'silver' | null;
+  triggersFinalRound?: boolean;
+}
+
 export interface GameState {
   id: string;
   phase: GamePhase;
@@ -128,6 +150,7 @@ export interface GameState {
   scores: ScoreBreakdown[] | null;
   winnerId: string | null;
   lastActionId: number;
+  lastEvent?: ActionEvent | null;
   lastHighlight?: {
     type: 'market' | 'golem' | 'player';
     index?: number;

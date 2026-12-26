@@ -2,6 +2,7 @@ import {
   CRYSTAL_LABEL,
   CRYSTAL_NEXT,
   CRYSTALS,
+  type ActionEvent,
   type BotDifficulty,
   type Crystal,
   type CrystalPool,
@@ -24,7 +25,7 @@ import {
 } from '../game/engine';
 import { chooseBotAction, pickCheapestPayments, pickExcessDiscard } from '../game/ai';
 import { isMuted, loadMutedPref, setMuted, sfx } from '../game/sound';
-import { MultiplayerClient, normalizeRoomCode } from '../net/multiplayer';
+import { MultiplayerClient, getTransportLabel, isSupabaseConfigured, normalizeRoomCode } from '../net/multiplayer';
 import {
   AVATAR_COLORS,
   coinSvg,
@@ -37,6 +38,7 @@ import {
 
 type ScreenMode = 'lobby' | 'game';
 type LobbyTab = 'local' | 'host' | 'join';
+type SpeedMode = 'slow' | 'normal' | 'fast';
 type ModalState =
   | null
   | { type: 'upgrade'; cardId: string; steps: Crystal[] }
@@ -96,6 +98,10 @@ export class App {
   private toastTimer: number | null = null;
   private emoteFloat: { name: string; emoji: string; key: number } | null = null;
   private botTimer: number | null = null;
+  private popupTimer: number | null = null;
+  private actionPopup: { event: ActionEvent; durationMs: number; key: number } | null = null;
+  private lastShownEventId = 0;
+  private speedMode: SpeedMode = 'normal';
 
   // Player identity
   private myPlayerId = getOrCreatePlayerId();
@@ -284,6 +290,29 @@ export class App {
     });
   }
 
+  private getTurnDelayMs(extraClaimBonus = false): number {
+    const base = this.speedMode === 'slow' ? 3200 : this.speedMode === 'normal' ? 2200 : 1200;
+    return base + (extraClaimBonus ? 650 : 0);
+  }
+
+  private getSpeedLabel(): string {
+    return this.speedMode === 'slow' ? 'Lambat' : this.speedMode === 'normal' ? 'Normal' : 'Cepat';
+  }
+
+  private showActionPopup(event: ActionEvent) {
+    const durationMs = this.getTurnDelayMs(event.kind === 'claim');
+    if (this.popupTimer !== null) {
+      window.clearTimeout(this.popupTimer);
+      this.popupTimer = null;
+    }
+    this.actionPopup = { event, durationMs, key: Date.now() };
+    this.popupTimer = window.setTimeout(() => {
+      this.actionPopup = null;
+      this.popupTimer = null;
+      this.render();
+    }, durationMs);
+  }
+
   private setGameState(next: GameState) {
     const prevAction = this.prevActionId;
     const prevActive = this.prevActivePlayerId;
@@ -291,6 +320,12 @@ export class App {
     this.prevActionId = next.lastActionId;
     const active = next.players[next.activePlayerIndex];
     this.prevActivePlayerId = active?.id ?? null;
+
+    // Show rich visual action pop-up for EVERY human & bot action
+    if (next.lastEvent && next.lastEvent.id > this.lastShownEventId) {
+      this.lastShownEventId = next.lastEvent.id;
+      this.showActionPopup(next.lastEvent);
+    }
 
     // Sound feedback for state transitions
     if (next.lastActionId > prevAction) {
@@ -354,7 +389,7 @@ export class App {
     const active = this.state.players[this.state.activePlayerIndex];
     if (!active || !active.isBot) return;
 
-    const delay = 850;
+    const delay = this.getTurnDelayMs(this.state.lastEvent?.kind === 'claim');
     this.botTimer = window.setTimeout(() => {
       if (!this.state || this.state.phase === 'finished') return;
       const cur = this.state.players[this.state.activePlayerIndex];
@@ -411,6 +446,8 @@ export class App {
     this.isOnlineGame = false;
     this.screen = 'game';
     this.modal = null;
+    this.lastShownEventId = 0;
+    this.actionPopup = null;
     const state = createInitialState(configs);
     sfx.coin();
     this.setGameState(state);
@@ -421,7 +458,7 @@ export class App {
     savePlayerName(cleanName);
     this.myName = cleanName;
     try {
-      const code = await this.mp.hostRoom(this.myPlayerId);
+      const code = await this.mp.hostRoom(this.myPlayerId, undefined, cleanName, this.myColor);
       this.onlineRoomCode = code;
       this.onlineHostId = this.myPlayerId;
       this.onlineLobbyPlayers = [
@@ -531,6 +568,12 @@ export class App {
     this.state = null;
     this.modal = null;
     this.logOpen = false;
+    this.actionPopup = null;
+    this.lastShownEventId = 0;
+    if (this.popupTimer !== null) {
+      window.clearTimeout(this.popupTimer);
+      this.popupTimer = null;
+    }
     this.screen = 'lobby';
     this.render();
   }
@@ -549,6 +592,7 @@ export class App {
   private render() {
     const html = `
       ${this.screen === 'lobby' ? this.renderLobby() : this.renderGame()}
+      ${this.renderActionPopup()}
       ${this.renderModal()}
       ${this.screen === 'game' && this.logOpen ? this.renderLogDrawer() : ''}
       ${this.emoteFloat ? `<div class="emote-float" data-key="${this.emoteFloat.key}"><span>${this.emoteFloat.emoji}</span><span>${escapeHtml(this.emoteFloat.name)}</span></div>` : ''}
@@ -642,11 +686,125 @@ export class App {
     `;
   }
 
+  private renderActionPopup(): string {
+    if (this.screen !== 'game' || !this.actionPopup) return '';
+    const { event, durationMs } = this.actionPopup;
+
+    let bodyHtml = '';
+    if (event.kind === 'produce' && event.gain) {
+      bodyHtml = `
+        <div class="ap-detail">
+          <span class="ap-card-name">${escapeHtml(event.cardName ?? '')}</span>
+          <div class="ap-crystals"><span class="ap-plus">+</span>${renderCrystalCluster(event.gain, 24)}</div>
+        </div>
+      `;
+    } else if (event.kind === 'upgrade' && event.steps) {
+      bodyHtml = `
+        <div class="ap-detail">
+          <span class="ap-card-name">${escapeHtml(event.cardName ?? '')}</span>
+          <div class="ap-steps">
+            ${
+              event.steps.length > 0
+                ? event.steps
+                    .map(
+                      (c) => `<span class="ap-step-chip">${crystalSvg(c, 19)} ➜ ${crystalSvg(CRYSTAL_NEXT[c]!, 19)}</span>`,
+                    )
+                    .join('')
+                : '<span>Tanpa upgrade</span>'
+            }
+          </div>
+        </div>
+      `;
+    } else if (event.kind === 'trade' && event.cost && event.gain) {
+      const t = event.times ?? 1;
+      const paid = {
+        yellow: (event.cost.yellow ?? 0) * t,
+        green: (event.cost.green ?? 0) * t,
+        blue: (event.cost.blue ?? 0) * t,
+        pink: (event.cost.pink ?? 0) * t,
+      };
+      const got = {
+        yellow: (event.gain.yellow ?? 0) * t,
+        green: (event.gain.green ?? 0) * t,
+        blue: (event.gain.blue ?? 0) * t,
+        pink: (event.gain.pink ?? 0) * t,
+      };
+      bodyHtml = `
+        <div class="ap-detail">
+          <span class="ap-card-name">${escapeHtml(event.cardName ?? '')} ${t > 1 ? `(${t}×)` : ''}</span>
+          <div class="ap-crystals">
+            ${renderCrystalCluster(paid, 20)}
+            <span class="ap-arrow">➜</span>
+            ${renderCrystalCluster(got, 22)}
+          </div>
+        </div>
+      `;
+    } else if (event.kind === 'acquire') {
+      bodyHtml = `
+        <div class="ap-detail">
+          <span class="ap-card-name">“${escapeHtml(event.cardName ?? '')}”</span>
+          <div class="ap-meta-row">
+            ${event.cost ? `<span class="ap-tag-pay">Bayar: ${renderCrystalCluster(event.cost, 16)}</span>` : '<span class="ap-tag-free">Gratis!</span>'}
+            ${event.bonus ? `<span class="ap-tag-bonus">Bonus: +${renderCrystalCluster(event.bonus, 16)}</span>` : ''}
+          </div>
+        </div>
+      `;
+    } else if (event.kind === 'rest') {
+      bodyHtml = `
+        <div class="ap-detail">
+          <div class="ap-rest-line">🔄 Menarik kembali <b>${event.restCount ?? 0} kartu</b> ke tangan</div>
+        </div>
+      `;
+    } else if (event.kind === 'claim') {
+      bodyHtml = `
+        <div class="ap-golem-row">
+          ${event.golemArt ? `<img class="ap-golem-img" src="${golemArtUrl(event.golemArt)}" alt="${escapeHtml(event.cardName ?? 'Golem')}" />` : ''}
+          <div class="ap-detail" style="align-items:flex-start;text-align:left">
+            <span class="ap-card-name">“${escapeHtml(event.cardName ?? '')}”</span>
+            <div class="ap-golem-vp">
+              <span class="ap-vp-pill">+${event.golemPoints ?? 0}★</span>
+              ${event.coin ? `<span class="ap-coin-pill">${coinSvg(event.coin, 22)} +${event.coin === 'copper' ? 3 : 1}★</span>` : ''}
+            </div>
+            ${event.cost ? `<div class="ap-crystals" style="gap:2px">${renderCrystalCluster(event.cost, 16)}</div>` : ''}
+            ${event.triggersFinalRound ? `<div class="ap-final-alert">🔥 Putaran Terakhir Dimulai!</div>` : ''}
+          </div>
+        </div>
+      `;
+    } else if (event.kind === 'discard' && event.cost) {
+      bodyHtml = `
+        <div class="ap-detail">
+          <div class="ap-crystals"><span class="ap-minus">−</span>${renderCrystalCluster(event.cost, 20)}</div>
+          <span class="ap-sub">Kelebihan batas karavan (maks 10)</span>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="action-popup action-popup-${event.kind}" data-action="dismiss-popup" role="status" aria-live="polite" title="Klik untuk menutup">
+        <div class="ap-head">
+          <div class="ap-avatar" style="background:${event.playerColor}">${escapeHtml((event.playerName[0] || 'P').toUpperCase())}</div>
+          <div class="ap-who">
+            <span class="ap-name">${escapeHtml(event.playerName)} ${event.isBot ? '<small class="ap-bot-tag">BOT</small>' : ''}</span>
+            <span class="ap-badge ap-badge-${event.kind}">${escapeHtml(event.badge)}</span>
+          </div>
+          <span class="ap-close">✕</span>
+        </div>
+        ${bodyHtml}
+        <div class="ap-timer-bar" style="animation-duration:${durationMs}ms"></div>
+      </div>
+    `;
+  }
+
   private renderHostTab(): string {
+    const transportInfo = isSupabaseConfigured()
+      ? `<div class="transport-badge transport-supabase">🟢 Server: <b>${getTransportLabel()}</b> — stabil di semua jaringan!</div>`
+      : `<div class="transport-badge transport-peerjs">🟡 Mode: <b>${getTransportLabel()}</b> — tambahkan env Supabase di Vercel agar anti error host tidak ditemukan.</div>`;
+
     if (!this.onlineRoomCode || this.mp.role !== 'host') {
       return `
+        ${transportInfo}
         <p class="lobby-section-note">
-          Buat ruang online dengan <b>kode room</b> & link undangan tanpa perlu server backend (siap jalan langsung di <b>Vercel</b> via WebRTC P2P).
+          Buat ruang online dengan <b>kode room</b> & link undangan yang bisa dibuka langsung oleh teman dari HP maupun laptop.
         </p>
         <div class="form-grid">
           <label class="field-label">
@@ -735,7 +893,12 @@ export class App {
       `;
     }
 
+    const transportInfo = isSupabaseConfigured()
+      ? `<div class="transport-badge transport-supabase">🟢 Server: <b>${getTransportLabel()}</b> — stabil di semua jaringan!</div>`
+      : `<div class="transport-badge transport-peerjs">🟡 Mode: <b>${getTransportLabel()}</b> — tambahkan env Supabase di Vercel agar anti error host tidak ditemukan.</div>`;
+
     return `
+      ${transportInfo}
       <p class="lobby-section-note">
         Masukkan kode room dari temanmu (atau langsung buka link undangan yang dikirim).
       </p>
@@ -785,6 +948,7 @@ export class App {
             }
           </div>
           <div class="hud-right">
+            <button class="btn-icon" data-action="cycle-speed" title="Atur kecepatan jeda giliran & pop-up">⏱ ${this.getSpeedLabel()}</button>
             <button class="btn-icon" data-action="toggle-log">📜 Log</button>
             <button class="btn-icon" data-action="open-rules">📖 Aturan</button>
             <button class="btn-icon" data-action="toggle-mute">${isMuted() ? '🔇' : '🔊'}</button>
@@ -1515,6 +1679,20 @@ export class App {
         this.render();
         return;
       }
+      case 'cycle-speed': {
+        this.speedMode = this.speedMode === 'normal' ? 'slow' : this.speedMode === 'slow' ? 'fast' : 'normal';
+        this.showToast(`Kecepatan permainan: ${this.getSpeedLabel()} (${(this.getTurnDelayMs() / 1000).toFixed(1)}d)`);
+        return;
+      }
+      case 'dismiss-popup': {
+        if (this.popupTimer !== null) {
+          window.clearTimeout(this.popupTimer);
+          this.popupTimer = null;
+        }
+        this.actionPopup = null;
+        this.render();
+        return;
+      }
       case 'open-rules':
         this.modal = { type: 'rules' };
         this.render();
@@ -1632,6 +1810,8 @@ export class App {
         this.leaveToLobby();
         return;
       case 'restart-game':
+        this.lastShownEventId = 0;
+        this.actionPopup = null;
         this.restartGame();
         return;
       case 'emote': {

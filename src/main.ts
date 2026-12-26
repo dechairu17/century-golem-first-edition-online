@@ -26,7 +26,7 @@ function ensureAmbientMotes() {
 }
 
 let activeGame: GameMountHandle | null = null;
-let activeView: 'hub' | 'century-golem' | 'patchwork' | 'mahjong' = 'hub';
+let activeView: 'hub' | 'century-golem' | 'patchwork' | 'mahjong' | 'arena-semut' = 'hub';
 let hub: HubView | null = null;
 
 const auth = new AuthService((snap) => {
@@ -55,6 +55,8 @@ function showHub(updateHash = true) {
         openPatchwork(tab ?? 'local');
       } else if (gameId === 'mahjong') {
         openMahjong(tab ?? 'local');
+      } else if (gameId === 'arena-semut') {
+        openArenaSemut(tab ?? 'local');
       }
     });
   }
@@ -153,6 +155,36 @@ async function openMahjong(initialTab: 'local' | 'host' | 'join' = 'local') {
   });
 }
 
+async function openArenaSemut(initialTab: 'local' | 'host' | 'join' = 'local') {
+  if (activeGame) {
+    activeGame.unmount();
+    activeGame = null;
+  }
+  activeView = 'arena-semut';
+  document.title = 'Arena Semut — Boardgame Digital by dechairu';
+  root!.innerHTML = `<div class="hub-loading">Memuat Arena Semut...</div>`;
+
+  const nextHash =
+    initialTab === 'host'
+      ? '#/play/arena-semut/online/host'
+      : initialTab === 'join'
+        ? '#/play/arena-semut/online/join'
+        : '#/play/arena-semut';
+  if (window.location.hash !== nextHash) {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+  }
+
+  const mod = await import('./games/arena-semut');
+  activeGame = mod.mountArenaSemut(root!, {
+    auth,
+    initialTab,
+    onBackToHub: () => {
+      history.replaceState(null, '', window.location.pathname);
+      showHub(true);
+    },
+  });
+}
+
 function routeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash;
@@ -160,6 +192,18 @@ function routeFromUrl() {
   // Backwards compatibility for shared invite links (?room=XXXXX) & legacy auth/online hashes
   if (params.get('room')) {
     openCenturyGolem('join');
+    return;
+  }
+  if (hash === '#/play/arena-semut/online/host') {
+    openArenaSemut('host');
+    return;
+  }
+  if (hash === '#/play/arena-semut/online/join') {
+    openArenaSemut('join');
+    return;
+  }
+  if (hash === '#/play/arena-semut') {
+    openArenaSemut('local');
     return;
   }
   if (hash === '#/play/mahjong/online/host') {

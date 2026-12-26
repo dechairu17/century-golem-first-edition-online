@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="asSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="65%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="asHillL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="22%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="asHillR" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16a34a"/>
+      <stop offset="22%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#asSky)"/>
+  <!-- Sun -->
+  <circle cx="520" cy="76" r="56" fill="rgba(255,253,220,0.45)"/>
+  <circle cx="520" cy="76" r="34" fill="#fef08a"/>
+  <!-- Clouds -->
+  <g fill="rgba(255,255,255,0.82)">
+    <circle cx="145" cy="72" r="24"/><circle cx="170" cy="76" r="20"/><circle cx="122" cy="78" r="18"/>
+    <circle cx="380" cy="60" r="20"/><circle cx="402" cy="64" r="16"/><circle cx="360" cy="66" r="15"/>
+  </g>
+
+  <!-- Projectile Arc -->
+  <path d="M168,215 Q320,25 470,192" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="5" stroke-dasharray="10 10" stroke-linecap="round"/>
+  <!-- Glowing Cannonball -->
+  <g transform="translate(332, 118)">
+    <circle r="22" fill="rgba(253,224,71,0.45)"/>
+    <circle r="13" fill="#f97316" stroke="#7c2d12" stroke-width="2.5"/>
+    <circle cx="-4" cy="-4" r="4" fill="#fef08a"/>
+  </g>
+
+  <!-- Left Floating Hill -->
+  <path d="M0,250 Q120,220 225,265 Q240,320 205,360 L0,360 Z" fill="url(#asHillL)"/>
+  <path d="M0,250 Q120,220 225,265 L220,280 Q118,238 0,268 Z" fill="#4ade80"/>
+
+  <!-- Right Floating Hill -->
+  <path d="M405,270 Q520,210 640,252 L640,360 L432,360 Q400,320 405,270 Z" fill="url(#asHillR)"/>
+  <path d="M405,270 Q520,210 640,252 L640,268 Q522,226 408,284 Z" fill="#4ade80"/>
+
+  <!-- Crater blast hint on right hill -->
+  <circle cx="485" cy="240" r="24" fill="rgba(69,26,3,0.45)"/>
+
+  <!-- Left Red Ant Soldier -->
+  <g transform="translate(140, 232)">
+    <g transform="translate(10,-22) rotate(-42)">
+      <rect x="0" y="-7" width="38" height="14" rx="4" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+      <rect x="30" y="-9" width="10" height="18" rx="3" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+    </g>
+    <ellipse cx="-14" cy="-12" rx="14" ry="12" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.5"/>
+    <circle cx="6" cy="-22" r="18" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.5"/>
+    <path d="M-12,-27 A18,16 0 0 1 24,-27 Z" fill="#fde047" stroke="#92400e" stroke-width="2.5"/>
+    <circle cx="13" cy="-22" r="6" fill="#fff"/>
+    <circle cx="15" cy="-22" r="3" fill="#0f172a"/>
+    <path d="M-10,0 L-12,12 M2,0 L2,12 M12,0 L14,12" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Right Blue Ant Soldier -->
+  <g transform="translate(505, 224) scale(-1,1)">
+    <g transform="translate(10,-22) rotate(-38)">
+      <rect x="0" y="-7" width="38" height="14" rx="4" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+      <rect x="30" y="-9" width="10" height="18" rx="3" fill="#8b5cf6" stroke="#4c1d95" stroke-width="2"/>
+    </g>
+    <ellipse cx="-14" cy="-12" rx="14" ry="12" fill="#0ea5e9" stroke="#0c4a6e" stroke-width="2.5"/>
+    <circle cx="6" cy="-22" r="18" fill="#0ea5e9" stroke="#0c4a6e" stroke-width="2.5"/>
+    <path d="M-12,-27 A18,16 0 0 1 24,-27 Z" fill="#6ee7b7" stroke="#065f46" stroke-width="2.5"/>
+    <circle cx="13" cy="-22" r="6" fill="#fff"/>
+    <circle cx="15" cy="-22" r="3" fill="#0f172a"/>
+    <path d="M-10,0 L-12,12 M2,0 L2,12 M12,0 L14,12" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Mini explosion sparks near apex -->
+  <g fill="#fde047">
+    <circle cx="300" cy="96" r="4"/>
+    <circle cx="355" cy="94" r="3"/>
+    <circle cx="316" cy="142" r="3.5"/>
+  </g>
+</svg>

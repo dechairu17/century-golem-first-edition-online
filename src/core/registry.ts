@@ -54,6 +54,22 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     onlineRoute: '#/play/mahjong/online/host',
   },
   {
+    id: 'arena-semut',
+    title: 'Arena Semut',
+    subtitle: 'Artillery Klasik · Nostalgia 2D',
+    description:
+      'Hidupkan nostalgia era warnet & Facebook! Hitung sudut, tenaga, dan arah angin, hancurkan tanah hingga lawan jatuh ke jurang, dan pakai kombo +1 / +50% / Pesawat Kertas!',
+    status: 'live',
+    players: '2–4 Pemain',
+    duration: '5–15 mnt',
+    categories: ['Strategi', 'Keluarga'],
+    features: ['Tanah Bisa Hancur', 'Bot AI Balistik', 'Online 1v1', '3 Senjata & 5 Item'],
+    accent: 'linear-gradient(135deg, #f97316 0%, #fde047 50%, #22c55e 100%)',
+    coverImage: '/art/cover_arena_semut.svg',
+    route: '#/play/arena-semut',
+    onlineRoute: '#/play/arena-semut/online/host',
+  },
+  {
     id: 'misi-rahasia',
     title: 'Misi Rahasia',
     subtitle: 'Deduksi & Party · Role Tersembunyi',

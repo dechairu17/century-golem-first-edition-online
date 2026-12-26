@@ -1,8 +1,31 @@
-# Century: Golem First Edition
+# Boardgame Digital by dechairu
 
-Versi web digital bergaya **fantasi kristal & golem** untuk dimainkan bersama teman (2–5 pemain), lengkap dengan **Bot AI** (`Mudah`, `Normal`, `Sulit`) dan **Online Multiplayer** berbasis kode room / link undangan (**siap di-deploy langsung ke Vercel tanpa setup backend/database!**).
+Platform katalog boardgame klasik versi web yang dibangun secara modular sebagai proyek portofolio & hiburan bersama teman — **1 repo, 1 Vercel, 1 Supabase Auth & Realtime**.
 
-## Fitur Utama
+## Game yang Tersedia
+1. **Century: Golem First Edition** *(Tersedia)* — 2–5 pemain, Bot AI (3 level), Online Multiplayer real-time, pop-up aksi & jeda giliran yang bisa diatur, ilustrasi orisinal.
+2. **Permata & Bangsawan** *(Segera Hadir)*
+3. **Arsitek Pulau** *(Segera Hadir)*
+4. **Misi Rahasia** *(Segera Hadir)*
+
+## Arsitektur Modular
+```text
+src/
+├── core/                  # Registry katalog game & metadata portofolio
+├── hub/                   # Halaman Hub "Boardgame Digital by dechairu"
+├── auth/                  # Shared Supabase Auth & protected route guards
+├── lib/                   # Shared Supabase client (publishable key)
+├── games/
+│   └── century-golem/     # Game #1 (lazy-loaded!)
+│       ├── game/          # Engine murni, kartu, AI, audio
+│       ├── net/           # Supabase Realtime + fallback PeerJS
+│       └── ui/            # Tampilan papan, modal, styling
+└── main.ts                # Router & lazy game loader
+```
+
+---
+
+## Fitur Game #1: Century: Golem First Edition
 - **2–5 Pemain (Aturan Standar First Edition)**:
   - 4 tingkat kristal: Kuning → Hijau → Biru → Pink (batas karavan 10 kristal).
   - 43 kartu Pedagang (Produce, Upgrade 3, Trade) + kartu awal tiap pemain (*+2 Kuning* & *Upgrade 2*).

@@ -25,7 +25,7 @@ import {
 } from '../game/engine';
 import { chooseBotAction, pickCheapestPayments, pickExcessDiscard } from '../game/ai';
 import { isMuted, loadMutedPref, setMuted, sfx } from '../game/sound';
-import { AuthService, getDisplayNameFromUser, isProtectedTab } from '../auth/auth';
+import { AuthService, getDisplayNameFromUser, isProtectedTab } from '../../../auth/auth';
 import { MultiplayerClient, getTransportLabel, isSupabaseConfigured, normalizeRoomCode } from '../net/multiplayer';
 import {
   AVATAR_COLORS,
@@ -129,6 +129,9 @@ export class App {
 
   // Supabase Auth & protected route state
   private auth: AuthService;
+  private ownsAuth = false;
+  private onBackToHub?: () => void;
+  private onHashChangeBound = () => this.syncRouteFromHash();
   private authLoading = true;
   private authRecovery = false;
   private authUserEmail = '';
@@ -147,51 +150,54 @@ export class App {
   private prevActivePlayerId: string | null = null;
   private prevActionId = 0;
 
-  constructor(root: HTMLElement) {
+  constructor(
+    root: HTMLElement,
+    options?: {
+      auth?: AuthService;
+      initialTab?: LobbyTab;
+      onBackToHub?: () => void;
+    },
+  ) {
     this.root = root;
+    this.onBackToHub = options?.onBackToHub;
     loadMutedPref();
     this.localSeats[0].name = this.myName;
 
-    // Check URL invite param ?room=XXXXX or protected hash route
+    // Check URL invite param ?room=XXXXX or explicit initial tab / hash route
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     if (roomParam) {
       this.joinCodeInput = normalizeRoomCode(roomParam);
       this.lobbyTab = 'join';
+    } else if (options?.initialTab) {
+      this.lobbyTab = options.initialTab;
     } else {
       const h = window.location.hash;
-      if (h === '#online/host') this.lobbyTab = 'host';
-      else if (h === '#online/join') this.lobbyTab = 'join';
+      if (h.includes('online/host')) this.lobbyTab = 'host';
+      else if (h.includes('online/join')) this.lobbyTab = 'join';
     }
 
-    this.auth = new AuthService((snap) => {
-      this.authLoading = snap.loading;
-      this.authRecovery = snap.isRecovery;
-      if (snap.user) {
-        this.authUserId = snap.user.id;
-        this.authUserEmail = snap.user.email ?? '';
-        this.myPlayerId = snap.user.id;
-        const displayName = getDisplayNameFromUser(snap.user);
+    if (options?.auth) {
+      this.auth = options.auth;
+      this.ownsAuth = false;
+      this.authLoading = options.auth.loading;
+      this.authRecovery = options.auth.isRecovery;
+      if (options.auth.user) {
+        this.authUserId = options.auth.user.id;
+        this.authUserEmail = options.auth.user.email ?? '';
+        this.myPlayerId = options.auth.user.id;
+        const displayName = getDisplayNameFromUser(options.auth.user);
         if (displayName && (!this.myName || this.myName === 'Pemain 1' || this.myName === 'Host')) {
           this.myName = displayName;
           savePlayerName(displayName);
         }
-      } else {
-        this.authUserId = null;
-        this.authUserEmail = '';
-        this.myPlayerId = getOrCreatePlayerId();
-        // If user signs out while inside an online room, drop back to lobby auth gate
-        if (this.isOnlineGame && isSupabaseConfigured()) {
-          this.mp.destroy();
-          this.isOnlineGame = false;
-          this.onlineRoomCode = '';
-          this.onlineLobbyPlayers = [];
-          this.state = null;
-          this.screen = 'lobby';
-        }
       }
-      this.render();
-    });
+    } else {
+      this.ownsAuth = true;
+      this.auth = new AuthService((snap) => {
+        this.handleAuthSnapshot(snap.user, snap.loading, snap.isRecovery);
+      });
+    }
 
     this.mp = new MultiplayerClient({
       onStatus: (status, message) => {
@@ -297,28 +303,87 @@ export class App {
     });
   }
 
+  public handleAuthSnapshot(
+    user: import('@supabase/supabase-js').User | null,
+    loading: boolean,
+    isRecovery: boolean,
+  ) {
+    this.authLoading = loading;
+    this.authRecovery = isRecovery;
+    if (user) {
+      this.authUserId = user.id;
+      this.authUserEmail = user.email ?? '';
+      this.myPlayerId = user.id;
+      const displayName = getDisplayNameFromUser(user);
+      if (displayName && (!this.myName || this.myName === 'Pemain 1' || this.myName === 'Host')) {
+        this.myName = displayName;
+        savePlayerName(displayName);
+      }
+    } else {
+      this.authUserId = null;
+      this.authUserEmail = '';
+      this.myPlayerId = getOrCreatePlayerId();
+      if (this.isOnlineGame && isSupabaseConfigured()) {
+        this.mp.destroy();
+        this.isOnlineGame = false;
+        this.onlineRoomCode = '';
+        this.onlineLobbyPlayers = [];
+        this.state = null;
+        this.screen = 'lobby';
+      }
+    }
+    this.render();
+  }
+
   public mount() {
     this.ensureAmbientMotes();
-    window.addEventListener('hashchange', () => this.syncRouteFromHash());
-    this.auth.init().catch(() => {
-      this.authLoading = false;
-      this.render();
-    });
+    window.addEventListener('hashchange', this.onHashChangeBound);
+    if (this.ownsAuth) {
+      this.auth.init().catch(() => {
+        this.authLoading = false;
+        this.render();
+      });
+    }
     this.render();
+  }
+
+  public unmount() {
+    window.removeEventListener('hashchange', this.onHashChangeBound);
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.popupTimer !== null) {
+      window.clearTimeout(this.popupTimer);
+      this.popupTimer = null;
+    }
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.mp.destroy();
+    if (this.ownsAuth) {
+      this.auth.destroy();
+    }
   }
 
   private syncRouteFromHash() {
     const h = window.location.hash;
-    if (h === '#online/host') this.lobbyTab = 'host';
-    else if (h === '#online/join') this.lobbyTab = 'join';
-    else if (h === '#local') this.lobbyTab = 'local';
+    if (h.includes('online/host')) this.lobbyTab = 'host';
+    else if (h.includes('online/join')) this.lobbyTab = 'join';
+    else if (h.includes('/local') || h === '#local') this.lobbyTab = 'local';
     this.render();
   }
 
   private setLobbyTab(tab: LobbyTab) {
     this.lobbyTab = tab;
     this.authMessage = '';
-    const nextHash = tab === 'host' ? '#online/host' : tab === 'join' ? '#online/join' : '#local';
+    const nextHash =
+      tab === 'host'
+        ? '#/play/century-golem/online/host'
+        : tab === 'join'
+          ? '#/play/century-golem/online/join'
+          : '#/play/century-golem';
     if (window.location.hash !== nextHash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
     }
@@ -744,6 +809,7 @@ export class App {
         </div>
 
         <div class="lobby-footer-links">
+          ${this.onBackToHub ? `<button class="btn-icon" data-action="back-to-hub">🏠 Katalog Game</button>` : ''}
           <button class="btn-icon" data-action="open-rules">📖 Panduan Main</button>
           <button class="btn-icon" data-action="toggle-mute">${isMuted() ? '🔇 Suara Mati' : '🔊 Suara Nyala'}</button>
         </div>
@@ -1181,6 +1247,7 @@ export class App {
       <div class="board-shell">
         <header class="hud-bar">
           <div class="hud-left">
+            ${this.onBackToHub ? `<button class="btn-icon btn-sm" data-action="back-to-hub" title="Kembali ke katalog Boardgame Digital">🏠 Katalog</button>` : ''}
             <span class="hud-title">CENTURY · GOLEM</span>
             <span class="hud-pill">Ronde ${s.round}</span>
             <span class="hud-pill">Target ${targetGolems} Golem</span>
@@ -1952,6 +2019,10 @@ export class App {
 
   private handleUiAction(action: string, el: HTMLElement) {
     switch (action) {
+      case 'back-to-hub': {
+        this.onBackToHub?.();
+        return;
+      }
       case 'tab': {
         this.setLobbyTab(el.dataset.tab as LobbyTab);
         return;

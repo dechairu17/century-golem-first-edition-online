@@ -1,0 +1,66 @@
+import type { GameCatalogEntry } from './types';
+
+export const BRAND_NAME = 'Boardgame Digital';
+export const BRAND_AUTHOR = 'dechairu';
+export const GITHUB_REPO_URL = 'https://github.com/dechairu17/century-golem-first-edition-online';
+
+export const GAME_CATALOG: GameCatalogEntry[] = [
+  {
+    id: 'century-golem',
+    title: 'Century: Golem First Edition',
+    subtitle: 'Engine Building · Kristal & Golem',
+    description:
+      'Kumpulkan kristal Kuning, Hijau, Biru, dan Pink untuk memanggil Golem legendaris! Main lokal melawan Bot AI atau mabar online real-time bersama teman.',
+    status: 'live',
+    players: '2–5 Pemain',
+    duration: '20–35 mnt',
+    categories: ['Strategi', 'Kartu & Engine'],
+    features: ['Bot AI (3 Level)', 'Online Realtime', 'Pop-up Aksi', 'Ilustrasi Orisinal'],
+    accent: 'linear-gradient(135deg, #fde047 0%, #f59e0b 50%, #ec4899 100%)',
+    coverImage: '/art/golem_prism.jpg',
+    route: '#/play/century-golem',
+    onlineRoute: '#/play/century-golem/online/host',
+  },
+  {
+    id: 'permata-bangsawan',
+    title: 'Permata & Bangsawan',
+    subtitle: 'Koleksi Gem · Engine Ekonomi',
+    description:
+      'Bangun jaringan tambang permata, beli kartu pengembangan untuk diskon permanen, dan rebut kehormatan bangsawan istana.',
+    status: 'coming-soon',
+    players: '2–4 Pemain',
+    duration: '25–30 mnt',
+    categories: ['Strategi', 'Kartu & Engine'],
+    features: ['Dalam Perencanaan', 'Mendukung Online Room'],
+    accent: 'linear-gradient(135deg, #38bdf8 0%, #6366f1 55%, #a855f7 100%)',
+    emblem: '💎',
+  },
+  {
+    id: 'arsitek-pulau',
+    title: 'Arsitek Pulau',
+    subtitle: 'Peta Heksagonal · Barter Sumber Daya',
+    description:
+      'Jelajahi pulau fantasi, kelola kayu, batu, dan gandum, lalu berdagang dengan sesama pemain untuk membangun kerajaan terbesar.',
+    status: 'coming-soon',
+    players: '3–4 Pemain',
+    duration: '45–60 mnt',
+    categories: ['Strategi'],
+    features: ['Dalam Perencanaan', 'Barter Multiplayer'],
+    accent: 'linear-gradient(135deg, #34d399 0%, #0ea5e9 100%)',
+    emblem: '🏝️',
+  },
+  {
+    id: 'misi-rahasia',
+    title: 'Misi Rahasia',
+    subtitle: 'Deduksi & Party · Role Tersembunyi',
+    description:
+      'Permainan cepat penuh tebakan dan tawa bersama teman — temukan siapa sekutu setia dan siapa pengkhianat sebelum misi terakhir berakhir.',
+    status: 'coming-soon',
+    players: '4–8 Pemain',
+    duration: '15–20 mnt',
+    categories: ['Keluarga'],
+    features: ['Dalam Perencanaan', 'Mobile Friendly'],
+    accent: 'linear-gradient(135deg, #f472b6 0%, #fb7185 55%, #fbbf24 100%)',
+    emblem: '🕵️',
+  },
+];

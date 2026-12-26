@@ -1,7 +1,7 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Peer, { type DataConnection } from 'peerjs';
 import type { GameAction, GameState, LobbyPlayer, NetMessage } from '../game/types';
-import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 export { isSupabaseConfigured };
 

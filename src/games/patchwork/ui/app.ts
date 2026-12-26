@@ -74,6 +74,8 @@ export class PatchworkApp {
   // Game & interactive placement
   private state: PatchworkState | null = null;
   private selectedChoice: 0 | 1 | 2 | null = null;
+  private hoveredChoice: 0 | 1 | 2 | null = null;
+  private hoverAdvance = false;
   private rotation: 0 | 1 | 2 | 3 = 0;
   private flipped = false;
   private hoverCell: Cell | null = null;
@@ -602,7 +604,7 @@ export class PatchworkApp {
               </button>
             </div>
 
-            ${this.renderSpiralBoard(s)}
+            ${this.renderSpiralBoard(s, viewer)}
 
             <div class="pw-spool-bar">
               <span class="pw-spool-label">${gravestoneSvg(22)} 3 Kain Berikutnya (dari Nisan Netral)</span>
@@ -641,13 +643,14 @@ export class PatchworkApp {
           </div>
 
           <!-- BOARD 2: Personal 9x9 Quilt Puzzle Board -->
-          <div class="pw-panel">
+          <div class="pw-panel ${viewer.seatIndex === 1 ? 'pw-panel-p2' : ''}">
             <div class="pw-quilt-header">
               <div>
                 <span class="pw-board-tag orange">Board 2 · Papan Puzzle Pribadi</span>
                 <div class="pw-quilt-title">🧵 Papan ${escapeHtml(viewer.name)} (9×9)</div>
               </div>
               <div class="pw-quilt-tools">
+                ${viewer.has7x7Bonus ? '<span class="pw-target-pill">🏅 Bonus 7×7 (+7)!</span>' : `<span class="pw-target-pill">⬜ ${countEmptySquares(viewer.grid)} kosong</span>`}
                 ${
                   selectedPatch
                     ? `
@@ -695,61 +698,99 @@ export class PatchworkApp {
     `;
   }
 
-  private renderSpiralBoard(s: PatchworkState): string {
-    const swatches = ['#fef3c7', '#ffedd5', '#f3e8ff', '#ecfccb', '#fae8ff'];
+  private getPreviewLandingPos(s: PatchworkState, viewer: PatchworkPlayerState): number | null {
+    if (s.phase !== 'playing' || !this.isMyTurn()) return null;
+    if (this.hoverAdvance) {
+      const opp = s.players[1 - viewer.seatIndex];
+      return Math.min(TRACK_END, opp.position + 1);
+    }
+    const ch = this.hoveredChoice ?? this.selectedChoice;
+    if (ch !== null) {
+      const p = getAvailablePatches(s).find((x) => x.choiceIndex === ch)?.patch;
+      if (p) return Math.min(TRACK_END, viewer.position + p.timeCost);
+    }
+    return null;
+  }
+
+  private renderSpiralBoard(s: PatchworkState, viewer: PatchworkPlayerState): string {
+    const landingPos = this.getPreviewLandingPos(s, viewer);
+    const swatches = ['#fde68a', '#fed7aa', '#ede9fe', '#d9f99d', '#fbcfe8'];
+
+    // Smooth rope path connecting cell centers 0 -> 53
+    const pathD = SPIRAL_CELLS.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.cx.toFixed(1)},${c.cy.toFixed(1)}`).join(' ');
+
     const rects = SPIRAL_CELLS.map((cell) => {
       if (cell.isPool) {
+        const isLanding = landingPos === 53;
         return `
           <g>
-            <rect x="${cell.x + 2}" y="${cell.y + 2}" width="${cell.w - 4}" height="${cell.h - 4}" rx="12" fill="url(#pwPoolGrad)" stroke="#fde047" stroke-width="2.5"/>
-            <circle cx="${cell.cx - 26}" cy="${cell.cy - 18}" r="11" fill="#f8fafc" opacity="0.92"/>
-            <circle cx="${cell.cx - 26}" cy="${cell.cy - 18}" r="5.5" fill="#4f46e5"/>
-            <circle cx="${cell.cx + 28}" cy="${cell.cy + 14}" r="10" fill="#f8fafc" opacity="0.9"/>
-            <circle cx="${cell.cx + 28}" cy="${cell.cy + 14}" r="5" fill="#6366f1"/>
-            <circle cx="${cell.cx - 10}" cy="${cell.cy + 30}" r="8" fill="#f8fafc" opacity="0.85"/>
-            <circle cx="${cell.cx - 10}" cy="${cell.cy + 30}" r="4" fill="#312e81"/>
+            <rect x="${cell.x + 2}" y="${cell.y + 2}" width="${cell.w - 4}" height="${cell.h - 4}" rx="14" fill="url(#pwPoolGrad)" stroke="${isLanding ? '#4ade80' : '#fde047'}" stroke-width="${isLanding ? 4 : 3}"/>
+            <circle cx="${cell.cx}" cy="${cell.cy}" r="54" fill="none" stroke="rgba(165,180,252,0.22)" stroke-width="2" stroke-dasharray="6 5"/>
+            <circle cx="${cell.cx}" cy="${cell.cy}" r="39" fill="none" stroke="rgba(253,224,71,0.2)" stroke-width="1.5"/>
+            <g opacity="0.92">
+              <circle cx="${cell.cx - 32}" cy="${cell.cy - 26}" r="11" fill="#f8fafc" stroke="#334155" stroke-width="1.2"/>
+              <circle cx="${cell.cx - 32}" cy="${cell.cy - 26}" r="5.5" fill="#4f46e5"/>
+              <circle cx="${cell.cx - 32}" cy="${cell.cy - 26}" r="2.8" fill="#0f172a"/>
+              <circle cx="${cell.cx - 34}" cy="${cell.cy - 28}" r="1.4" fill="#fff"/>
+            </g>
+            <g opacity="0.9">
+              <circle cx="${cell.cx + 34}" cy="${cell.cy + 22}" r="10.5" fill="#f8fafc" stroke="#334155" stroke-width="1.2"/>
+              <circle cx="${cell.cx + 34}" cy="${cell.cy + 22}" r="5.2" fill="#6366f1"/>
+              <circle cx="${cell.cx + 34}" cy="${cell.cy + 22}" r="2.5" fill="#0f172a"/>
+              <circle cx="${cell.cx + 32}" cy="${cell.cy + 20}" r="1.3" fill="#fff"/>
+            </g>
+            <g opacity="0.86">
+              <circle cx="${cell.cx - 24}" cy="${cell.cy + 36}" r="8.5" fill="#f8fafc" stroke="#334155" stroke-width="1"/>
+              <circle cx="${cell.cx - 24}" cy="${cell.cy + 36}" r="4.2" fill="#312e81"/>
+              <circle cx="${cell.cx - 25.5}" cy="${cell.cy + 34.5}" r="1.1" fill="#fff"/>
+            </g>
             <text x="${cell.cx}" y="${cell.cy - 2}" text-anchor="middle" font-family="Cinzel, serif" font-size="16" font-weight="800" fill="#fef08a">FINISH</text>
-            <text x="${cell.cx}" y="${cell.cy + 15}" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="800" fill="#e0e7ff">PETAK 53</text>
+            <text x="${cell.cx}" y="${cell.cy + 14}" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="800" fill="#e0e7ff" letter-spacing="1.2">PETAK 53</text>
           </g>
         `;
       }
 
       const isInc = BUTTON_TRIGGERS.includes(cell.pos);
       const isLth = s.leatherTriggers.includes(cell.pos);
-      const bg = cell.pos === 0 ? '#fde68a' : isLth ? '#fdba74' : isInc ? '#ddd6fe' : swatches[cell.pos % swatches.length];
-      const stroke = isLth ? '#9a3412' : isInc ? '#6d28d9' : '#c084fc';
+      const isLanding = landingPos === cell.pos;
+      const inRange =
+        landingPos !== null && cell.pos > viewer.position && cell.pos <= landingPos;
+      const bg = cell.pos === 0 ? '#fde047' : isLth ? '#fdba74' : isInc ? '#ddd6fe' : swatches[cell.pos % swatches.length];
+      const stroke = isLanding ? '#10b981' : inRange ? '#f97316' : isLth ? '#9a3412' : isInc ? '#6d28d9' : '#9333ea';
 
       return `
         <g>
-          <rect x="${cell.x + 1.5}" y="${cell.y + 1.5}" width="${cell.w - 3}" height="${cell.h - 3}" rx="6" fill="${bg}" stroke="${stroke}" stroke-width="${isInc || isLth ? 2 : 1.1}"/>
-          <text x="${cell.x + 5}" y="${cell.y + 11.5}" font-family="sans-serif" font-size="8.5" font-weight="800" fill="#4c1d95" opacity="0.72">${cell.pos}</text>
-          ${isInc ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 7})"><circle cx="9" cy="9" r="8" fill="#fff" stroke="#334155" stroke-width="1.2"/><circle cx="9" cy="9" r="4.2" fill="#4f46e5"/><circle cx="9" cy="9" r="2.2" fill="#0f172a"/><circle cx="7.5" cy="7.5" r="1.2" fill="#fff"/></g>` : ''}
-          ${isLth ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 7})"><ellipse cx="9" cy="10" rx="7.5" ry="6.5" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><line x1="9" y1="3.5" x2="10.5" y2="1" stroke="#78350f" stroke-width="2" stroke-linecap="round"/></g>` : ''}
-          ${cell.pos === 0 ? `<text x="${cell.cx}" y="${cell.y + cell.h - 6}" text-anchor="middle" font-family="sans-serif" font-size="7" font-weight="800" fill="#92400e">MULAI</text>` : ''}
+          <rect x="${cell.x + 1.8}" y="${cell.y + 1.8}" width="${cell.w - 3.6}" height="${cell.h - 3.6}" rx="7" fill="${bg}" stroke="${stroke}" stroke-width="${isLanding ? 3.2 : isInc || isLth ? 2.1 : 1.15}"/>
+          <rect x="${cell.x + 4.5}" y="${cell.y + 4.5}" width="${cell.w - 9}" height="${cell.h - 9}" rx="4.5" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="1" stroke-dasharray="3 2"/>
+          <text x="${cell.x + 6}" y="${cell.y + 12.5}" font-family="sans-serif" font-size="8.5" font-weight="800" fill="#4c1d95" opacity="0.78">${cell.pos}</text>
+          ${isInc ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 6.5})"><circle cx="9" cy="9" r="8.2" fill="#fff" stroke="#334155" stroke-width="1.2"/><circle cx="9" cy="9" r="4.4" fill="#4f46e5"/><circle cx="9" cy="9" r="2.3" fill="#0f172a"/><circle cx="7.4" cy="7.4" r="1.3" fill="#fff"/></g>` : ''}
+          ${isLth ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 6.5})"><ellipse cx="9" cy="10" rx="8" ry="6.8" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><ellipse cx="6.2" cy="10" rx="1.6" ry="1.8" fill="#92400e" opacity="0.45"/><line x1="9" y1="3.4" x2="10.8" y2="1" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/></g>` : ''}
+          ${cell.pos === 0 ? `<text x="${cell.cx}" y="${cell.y + cell.h - 6}" text-anchor="middle" font-family="sans-serif" font-size="7" font-weight="800" fill="#78350f">START</text>` : ''}
+          ${isLanding ? `<rect class="pw-target-pulse" x="${cell.x + 1.5}" y="${cell.y + 1.5}" width="${cell.w - 3}" height="${cell.h - 3}" rx="7" fill="rgba(16,185,129,0.28)" stroke="#059669" stroke-width="2.8"/>` : ''}
         </g>
       `;
     }).join('');
 
-    // Draw Pumpkin Tokens on top (offset cleanly if sharing a space; topSeat renders larger & higher!)
     const tokens = [...s.players]
       .sort((a, b) => (a.seatIndex === s.topSeat ? 1 : b.seatIndex === s.topSeat ? -1 : 0))
       .map((p) => {
         const cell = SPIRAL_CELLS.find((c) => c.pos === p.position) ?? SPIRAL_CELLS[0];
         const shared = s.players[0].position === s.players[1].position;
         const ox = shared ? (p.seatIndex === 0 ? -9 : 9) : 0;
-        const oy = shared ? (p.seatIndex === s.topSeat ? -6 : 6) : 2;
+        const oy = shared ? (p.seatIndex === s.topSeat ? -7 : 7) : 2;
         const fill = p.seatIndex === 0 ? '#f97316' : '#9333ea';
         const stroke = p.seatIndex === 0 ? '#7c2d12' : '#3b0764';
-        const scale = shared && p.seatIndex === s.topSeat ? 1.1 : 0.96;
+        const scale = shared && p.seatIndex === s.topSeat ? 1.12 : 1.0;
         return `
-          <g transform="translate(${cell.cx + ox}, ${cell.cy + oy}) scale(${scale})">
-            <ellipse cx="0" cy="10" rx="10" ry="3.5" fill="rgba(0,0,0,0.28)"/>
-            <path d="M0,-8 C0,-12 3,-12 3.5,-9" stroke="#451a03" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-            <ellipse cx="-4.5" cy="1" rx="5.5" ry="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
-            <ellipse cx="4.5" cy="1" rx="5.5" ry="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
-            <ellipse cx="0" cy="1.2" rx="5.2" ry="7.4" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
-            <circle cx="-3" cy="-0.5" r="1.4" fill="#fef08a"/>
-            <circle cx="3" cy="-0.5" r="1.4" fill="#fef08a"/>
+          <g transform="translate(${cell.cx + ox}, ${cell.cy + oy}) scale(${scale})" filter="url(#pwTokSh)">
+            <ellipse cx="0" cy="10" rx="10.5" ry="3.8" fill="rgba(15,23,42,0.34)"/>
+            <path d="M0,-8 C0,-12 3.2,-12 3.6,-9" stroke="#451a03" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <ellipse cx="-4.6" cy="1" rx="5.8" ry="7.2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <ellipse cx="4.6" cy="1" rx="5.8" ry="7.2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <ellipse cx="0" cy="1.2" rx="5.4" ry="7.6" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <polygon points="-4,-1 -1.5,0.6 -4,1.6" fill="#fef08a"/>
+            <polygon points="4,-1 1.5,0.6 4,1.6" fill="#fef08a"/>
+            <path d="M-3.5,4 Q0,6.5 3.5,4" stroke="#fef08a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
           </g>
         `;
       })
@@ -760,20 +801,25 @@ export class PatchworkApp {
         <svg class="pw-spiral-svg" viewBox="0 0 416 426" role="img" aria-label="Papan Jalur Waktu Spiral 0 sampai 53">
           <defs>
             <linearGradient id="pwBoardBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#4c1d95"/>
+              <stop offset="0%" stop-color="#3b0764"/>
               <stop offset="50%" stop-color="#581c87"/>
               <stop offset="100%" stop-color="#7c2d12"/>
             </linearGradient>
-            <radialGradient id="pwPoolGrad" cx="50%" cy="45%" r="65%">
-              <stop offset="0%" stop-color="#3730a3"/>
-              <stop offset="65%" stop-color="#1e1b4b"/>
-              <stop offset="100%" stop-color="#0f172a"/>
+            <radialGradient id="pwPoolGrad" cx="50%" cy="42%" r="65%">
+              <stop offset="0%" stop-color="#4338ca"/>
+              <stop offset="60%" stop-color="#1e1b4b"/>
+              <stop offset="100%" stop-color="#020617"/>
             </radialGradient>
+            <filter id="pwTokSh" x="-40%" y="-40%" width="180%" height="180%">
+              <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity="0.45"/>
+            </filter>
           </defs>
           <rect width="416" height="426" fill="url(#pwBoardBg)"/>
+          <rect x="10" y="10" width="396" height="396" rx="14" fill="none" stroke="#fde047" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.55"/>
           ${rects}
+          <path d="${pathD}" fill="none" stroke="rgba(109,40,217,0.18)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
           ${tokens}
-          <text x="208" y="416" text-anchor="middle" font-family="Cinzel, serif" font-size="11" font-weight="800" fill="#fde68a" letter-spacing="3">PATCHWORK · HALLOWEEN EDITION</text>
+          <text x="208" y="418" text-anchor="middle" font-family="Cinzel, serif" font-size="10.5" font-weight="800" fill="#fde68a" letter-spacing="3.2">PATCHWORK · HALLOWEEN EDITION</text>
         </svg>
       </div>
     `;
@@ -803,9 +849,28 @@ export class PatchworkApp {
       for (let c = 0; c < GRID_SIZE; c++) {
         const g = player.grid[r][c];
         const prev = previewSet.get(`${r},${c}`);
+
+        // Compute merged outer-edge seams so each sewn polyomino looks like ONE solid piece!
+        const seamCls: string[] = [];
+        if (g) {
+          const sameT = r > 0 && player.grid[r - 1][c]?.patchId === g.patchId;
+          const sameB = r < GRID_SIZE - 1 && player.grid[r + 1][c]?.patchId === g.patchId;
+          const sameL = c > 0 && player.grid[r][c - 1]?.patchId === g.patchId;
+          const sameR = c < GRID_SIZE - 1 && player.grid[r][c + 1]?.patchId === g.patchId;
+          if (!sameT) seamCls.push('seam-t');
+          if (!sameB) seamCls.push('seam-b');
+          if (!sameL) seamCls.push('seam-l');
+          if (!sameR) seamCls.push('seam-r');
+          if (!sameT && !sameL) seamCls.push('rad-tl');
+          if (!sameT && !sameR) seamCls.push('rad-tr');
+          if (!sameB && !sameL) seamCls.push('rad-bl');
+          if (!sameB && !sameR) seamCls.push('rad-br');
+        }
+
         const cls = [
           'pw-sq',
           g ? `filled fab-${g.pattern}${g.isLeather ? ' leather-sq' : ''}` : '',
+          ...seamCls,
           !mini && (selectedPatch || isLeatherMode) ? 'interactive' : '',
           !mini && isLeatherMode && !g ? 'leather-target' : '',
           prev === 'ok' ? 'preview-ok' : prev === 'bad' ? 'preview-bad' : '',
@@ -813,15 +878,25 @@ export class PatchworkApp {
           .filter(Boolean)
           .join(' ');
         const style = g ? `style="background-color:${g.color}"` : '';
+        const inner = g?.isLeather ? (mini ? '' : goldenPumpkinSvg(16)) : '';
         if (mini) {
-          cellsHtml.push(`<div class="${cls}" ${style}></div>`);
+          cellsHtml.push(`<div class="${cls}" ${style}>${inner}</div>`);
         } else {
-          cellsHtml.push(`<button class="${cls}" ${style} data-pw-cell="${r},${c}" aria-label="Baris ${r + 1} Kolom ${c + 1}"></button>`);
+          cellsHtml.push(`<button class="${cls}" ${style} data-pw-cell="${r},${c}" aria-label="Baris ${r + 1} Kolom ${c + 1}">${inner}</button>`);
         }
       }
     }
     const themeClass = player.seatIndex === 0 ? 'pw-grid-p1' : 'pw-grid-p2';
-    return `<div class="pw-grid ${themeClass} ${mini ? 'pw-grid-mini' : ''}">${cellsHtml.join('')}</div>`;
+    const frameClass = player.seatIndex === 0 ? 'pw-quilt-frame-p1' : 'pw-quilt-frame-p2';
+    if (mini) {
+      return `<div class="pw-grid ${themeClass} pw-grid-mini">${cellsHtml.join('')}</div>`;
+    }
+    return `
+      <div class="pw-quilt-frame ${frameClass}">
+        <div class="pw-grid-coords-top">${['A','B','C','D','E','F','G','H','I'].map((l) => `<span>${l}</span>`).join('')}</div>
+        <div class="pw-grid ${themeClass}">${cellsHtml.join('')}</div>
+      </div>
+    `;
   }
 
   private renderMiniShape(patch: PatchDef): string {
@@ -831,13 +906,29 @@ export class PatchworkApp {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (set.has(`${r},${c}`)) {
-          items.push(`<span class="pw-mini-sq fab-${patch.pattern}" style="background-color:${patch.color}"></span>`);
+          const sameT = set.has(`${r - 1},${c}`);
+          const sameB = set.has(`${r + 1},${c}`);
+          const sameL = set.has(`${r},${c - 1}`);
+          const sameR = set.has(`${r},${c + 1}`);
+          const sCls = [
+            !sameT ? 'seam-t' : '',
+            !sameB ? 'seam-b' : '',
+            !sameL ? 'seam-l' : '',
+            !sameR ? 'seam-r' : '',
+            !sameT && !sameL ? 'rad-tl' : '',
+            !sameT && !sameR ? 'rad-tr' : '',
+            !sameB && !sameL ? 'rad-bl' : '',
+            !sameB && !sameR ? 'rad-br' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          items.push(`<span class="pw-mini-sq fab-${patch.pattern} ${sCls}" style="background-color:${patch.color}"></span>`);
         } else {
           items.push(`<span class="pw-mini-empty"></span>`);
         }
       }
     }
-    return `<div class="pw-mini-shape" style="grid-template-columns:repeat(${cols}, 14px)">${items.join('')}</div>`;
+    return `<div class="pw-mini-shape" style="grid-template-columns:repeat(${cols}, 17px)">${items.join('')}</div>`;
   }
 
   private renderPopup(): string {
@@ -1034,6 +1125,33 @@ export class PatchworkApp {
       });
     });
 
+    // Highlight exact landing space on Spiral Board when hovering patch cards or Advance button
+    this.root.querySelectorAll<HTMLElement>('[data-pw="pick-patch"]').forEach((card) => {
+      const idx = Number(card.dataset.choice) as 0 | 1 | 2;
+      card.addEventListener('mouseenter', () => {
+        if (this.hoveredChoice !== idx) {
+          this.hoveredChoice = idx;
+          this.refreshSpiralPreview();
+        }
+      });
+      card.addEventListener('mouseleave', () => {
+        if (this.hoveredChoice === idx) {
+          this.hoveredChoice = null;
+          this.refreshSpiralPreview();
+        }
+      });
+    });
+
+    const advBtn = this.root.querySelector<HTMLElement>('[data-pw="advance"]');
+    advBtn?.addEventListener('mouseenter', () => {
+      this.hoverAdvance = true;
+      this.refreshSpiralPreview();
+    });
+    advBtn?.addEventListener('mouseleave', () => {
+      this.hoverAdvance = false;
+      this.refreshSpiralPreview();
+    });
+
     // Quilt cell hover & click
     this.root.querySelectorAll<HTMLButtonElement>('[data-pw-cell]').forEach((btn) => {
       const [r, c] = btn.dataset.pwCell!.split(',').map(Number);
@@ -1085,5 +1203,17 @@ export class PatchworkApp {
         el?.classList.add(valid ? 'preview-ok' : 'preview-bad');
       }
     }
+  }
+
+  private refreshSpiralPreview() {
+    if (!this.state) return;
+    const viewer = this.getViewer();
+    if (!viewer) return;
+    const oldWrap = this.root.querySelector('.pw-spiral-wrap');
+    if (!oldWrap) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = this.renderSpiralBoard(this.state, viewer);
+    const fresh = tmp.firstElementChild;
+    if (fresh) oldWrap.replaceWith(fresh);
   }
 }

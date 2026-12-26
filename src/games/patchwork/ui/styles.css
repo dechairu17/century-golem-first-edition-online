@@ -1,13 +1,13 @@
-/* Patchwork: Halloween Edition — Playful Pumpkin Orange & Royal Plum Theme (pw-* scoped) */
+/* Patchwork: Halloween Edition — Deluxe Physical Board Game Aesthetic (pw-* scoped) */
 
 .pw-shell {
   min-height: 100vh;
-  max-width: 1320px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 12px 12px 26px;
+  padding: 12px 12px 28px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
   color: #2e1065;
 }
 
@@ -17,11 +17,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 14px;
-  border-radius: 14px;
+  padding: 9px 15px;
+  border-radius: 15px;
   background: linear-gradient(90deg, rgba(255, 247, 237, 0.96), rgba(243, 232, 255, 0.96));
   border: 2px solid #f97316;
-  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.18);
+  box-shadow: 0 8px 24px rgba(109, 40, 217, 0.16);
 }
 
 .pw-hud-left, .pw-hud-right {
@@ -33,7 +33,7 @@
 
 .pw-brand {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 800;
   background: linear-gradient(90deg, #ea580c, #7e22ce);
   -webkit-background-clip: text;
@@ -41,113 +41,97 @@
   color: transparent;
 }
 
-/* Time Track */
-.pw-track-panel {
-  background: linear-gradient(145deg, rgba(255, 237, 213, 0.92), rgba(243, 232, 255, 0.92));
-  border: 2px solid rgba(168, 85, 247, 0.45);
+/* Player Score Bar */
+.pw-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pw-pcard {
+  background: rgba(255, 253, 248, 0.95);
+  border: 2px solid rgba(109, 40, 217, 0.18);
   border-radius: 16px;
-  padding: 10px 12px 12px;
-  box-shadow: 0 8px 22px rgba(88, 28, 135, 0.14);
-}
-
-.pw-track-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #78350f;
-}
-
-.pw-track-title {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.pw-track-scroll {
-  display: flex;
-  gap: 3px;
-  overflow-x: auto;
-  padding: 6px 2px 8px;
-}
-
-.pw-cell {
-  min-width: 28px;
-  height: 44px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(180, 83, 9, 0.22);
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 1px;
-  font-size: 9px;
-  font-weight: 800;
-  color: #64748b;
-  position: relative;
-  flex-shrink: 0;
+  gap: 5px;
+  box-shadow: 0 5px 14px rgba(88, 28, 135, 0.10);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-.pw-cell.income {
-  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
-  border-color: #0ea5e9;
-  color: #0369a1;
+.pw-pcard.active {
+  border-color: #f97316;
+  background: linear-gradient(145deg, #fffdf4 0%, #ffedd5 65%, #f3e8ff 100%);
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.72), 0 10px 24px rgba(234, 88, 12, 0.24);
+  transform: translateY(-2px);
 }
 
-.pw-cell.leather {
-  background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%);
-  border-color: #b45309;
-  color: #9a3412;
-}
-
-.pw-cell.finish {
-  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
-  border-color: #b45309;
-  color: #361802;
-}
-
-.pw-tokens {
+.pw-pcard-top {
   display: flex;
-  gap: 1px;
   align-items: center;
-  justify-content: center;
-  min-height: 15px;
+  gap: 9px;
 }
 
-.pw-token {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+.pw-pcard-name {
+  font-weight: 800;
+  font-size: 14px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #2e1065;
 }
 
-.pw-token.top {
-  transform: scale(1.16);
-  box-shadow: 0 0 0 1.5px #1e1b4b, 0 2px 5px rgba(0, 0, 0, 0.35);
+.pw-pcard-score {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 800;
+  font-size: 18px;
+  color: #c2410c;
 }
 
-/* Main 2-Board Side-by-Side Layout: Board 1 (Spiral Track) | Board 2 (9x9 Quilt Puzzle) */
+.pw-pcard-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4c1d95;
+}
+
+.pw-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(109, 40, 217, 0.18);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* Main 2-Board Side-by-Side Layout */
 .pw-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+  gap: 15px;
   align-items: start;
 }
 
 .pw-panel {
-  background: linear-gradient(165deg, rgba(255, 251, 235, 0.95) 0%, rgba(245, 235, 255, 0.94) 100%);
-  border: 2px solid rgba(168, 85, 247, 0.42);
-  border-radius: 20px;
-  padding: 14px 15px;
-  box-shadow: 0 12px 30px rgba(88, 28, 135, 0.16);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(254, 215, 170, 0.45), transparent 45%),
+    radial-gradient(circle at 90% 90%, rgba(233, 213, 255, 0.55), transparent 45%),
+    rgba(255, 252, 246, 0.95);
+  border: 2.5px solid #d97706;
+  border-radius: 22px;
+  padding: 15px 16px 16px;
+  box-shadow:
+    0 14px 36px rgba(76, 29, 149, 0.18),
+    0 0 0 4px rgba(255, 255, 255, 0.65);
+}
+
+.pw-panel-p2 {
+  border-color: #7c3aed;
 }
 
 .pw-board-tag {
@@ -155,7 +139,7 @@
   font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.13em;
   padding: 2px 9px;
   border-radius: 999px;
   background: #ede9fe;
@@ -170,14 +154,39 @@
   border-color: #fdba74;
 }
 
+.pw-quilt-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.pw-quilt-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: #4c1d95;
+}
+
+.pw-quilt-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Spiral Board Container */
 .pw-spiral-wrap {
   width: 100%;
-  max-width: 440px;
+  max-width: 470px;
   margin: 0 auto 12px;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
-  border: 3px solid #4c1d95;
-  box-shadow: 0 10px 26px rgba(59, 7, 100, 0.28);
+  border: 4px solid #3b0764;
+  box-shadow:
+    0 12px 28px rgba(46, 16, 101, 0.36),
+    inset 0 0 0 2px rgba(253, 224, 71, 0.45);
   background: #2e1065;
 }
 
@@ -187,35 +196,206 @@
   height: auto;
 }
 
+@keyframes pwBeacon {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.pw-target-pulse {
+  animation: pwBeacon 1.05s infinite ease-in-out;
+}
+
 .pw-svg-icon {
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
 }
 
-/* Contrasting Personal Quilt Board Themes (matching Patchwork Halloween Edition!) */
+/* Deluxe 9x9 Quilt Frame */
+.pw-quilt-frame {
+  position: relative;
+  padding: 10px;
+  border-radius: 18px;
+  max-width: 452px;
+  margin: 0 auto;
+  box-shadow:
+    0 12px 28px rgba(59, 7, 100, 0.24),
+    0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.pw-quilt-frame-p1 {
+  background: linear-gradient(145deg, #c2410c 0%, #9a3412 100%);
+}
+
+.pw-quilt-frame-p2 {
+  background: linear-gradient(145deg, #6d28d9 0%, #4c1d95 100%);
+}
+
+.pw-grid-coords-top {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  padding: 0 6px 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(255, 250, 235, 0.8);
+  text-align: center;
+  letter-spacing: 0.05em;
+}
+
+.pw-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0;
+  width: 100%;
+  padding: 5px;
+  border-radius: 12px;
+  border: 2px dashed rgba(255, 247, 237, 0.65);
+}
+
 .pw-grid-p1 {
-  background: linear-gradient(145deg, #fde68a 0%, #fdba74 100%);
-  border: 3.5px solid #c2410c;
-  box-shadow: inset 0 3px 10px rgba(154, 52, 18, 0.24), 0 8px 20px rgba(234, 88, 12, 0.2);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 8px, transparent 8px 16px),
+    linear-gradient(145deg, #fef3c7 0%, #fed7aa 100%);
+  box-shadow: inset 0 3px 12px rgba(154, 52, 18, 0.24);
 }
 
 .pw-grid-p2 {
-  background: linear-gradient(145deg, #f3e8ff 0%, #d8b4fe 100%);
-  border: 3.5px solid #6b21a8;
-  box-shadow: inset 0 3px 10px rgba(88, 28, 135, 0.24), 0 8px 20px rgba(124, 58, 237, 0.2);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.18) 0 8px, transparent 8px 16px),
+    linear-gradient(145deg, #f3e8ff 0%, #e9d5ff 100%);
+  box-shadow: inset 0 3px 12px rgba(88, 28, 135, 0.22);
 }
 
+.pw-grid-mini {
+  max-width: 220px;
+  padding: 4px;
+  border-width: 1.5px;
+}
+
+.pw-sq {
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+  background: rgba(255, 252, 245, 0.42);
+  border: 1px dotted rgba(120, 53, 15, 0.24);
+  padding: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.pw-grid-p2 .pw-sq {
+  border-color: rgba(88, 28, 135, 0.24);
+}
+
+.pw-sq.interactive {
+  cursor: pointer;
+}
+
+.pw-sq.filled {
+  border: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+  z-index: 1;
+}
+
+/* Merged outer-edge stitched seams (only on patch boundaries!) */
+.pw-sq.seam-t { border-top: 2px dashed rgba(255, 251, 235, 0.92); }
+.pw-sq.seam-b { border-bottom: 2px dashed rgba(255, 251, 235, 0.92); }
+.pw-sq.seam-l { border-left: 2px dashed rgba(255, 251, 235, 0.92); }
+.pw-sq.seam-r { border-right: 2px dashed rgba(255, 251, 235, 0.92); }
+
+.pw-sq.rad-tl { border-top-left-radius: 5px; }
+.pw-sq.rad-tr { border-top-right-radius: 5px; }
+.pw-sq.rad-bl { border-bottom-left-radius: 5px; }
+.pw-sq.rad-br { border-bottom-right-radius: 5px; }
+
+.pw-grid-mini .pw-sq.seam-t { border-top-width: 1.2px; }
+.pw-grid-mini .pw-sq.seam-b { border-bottom-width: 1.2px; }
+.pw-grid-mini .pw-sq.seam-l { border-left-width: 1.2px; }
+.pw-grid-mini .pw-sq.seam-r { border-right-width: 1.2px; }
+
+.pw-sq.leather-sq {
+  border: 2px solid #fde047 !important;
+  border-radius: 5px !important;
+  box-shadow: inset 0 0 8px rgba(253, 224, 71, 0.45), 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.pw-sq.preview-ok {
+  background: rgba(16, 185, 129, 0.72) !important;
+  box-shadow: inset 0 0 0 2px #064e3b, 0 0 10px rgba(16, 185, 129, 0.7) !important;
+  z-index: 4;
+}
+
+.pw-sq.preview-bad {
+  background: rgba(244, 63, 94, 0.66) !important;
+  box-shadow: inset 0 0 0 2px #881337 !important;
+  z-index: 4;
+}
+
+.pw-sq.leather-target:hover {
+  background: rgba(251, 191, 36, 0.65) !important;
+  box-shadow: inset 0 0 0 2px #92400e !important;
+  z-index: 4;
+}
+
+/* AUTHENTIC HALLOWEEN SVG WEAVE FABRIC PATTERNS */
+.fab-stripes {
+  /* Candy corn & diagonal stripes */
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 4px, transparent 4px 9px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpolygon points='12,4 17,18 7,18' fill='rgba(255,255,255,0.38)'/%3E%3C/svg%3E");
+  background-size: auto, 18px 18px;
+}
+
+.fab-dots {
+  /* Cute smiling ghosts */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M11 3c-3.3 0-6 2.7-6 6v8l2-2 2 2 2-2 2 2 2-2 2 2V9c0-3.3-2.7-6-6-6z' fill='rgba(255,255,255,0.42)'/%3E%3Ccircle cx='9' cy='9' r='1' fill='rgba(30,27,75,0.5)'/%3E%3Ccircle cx='13' cy='9' r='1' fill='rgba(30,27,75,0.5)'/%3E%3C/svg%3E");
+  background-size: 18px 18px;
+}
+
+.fab-plaid {
+  /* Woven cobweb plaid */
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.24) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.24) 0 2px, transparent 2px 8px);
+}
+
+.fab-check {
+  /* Crescent moons & stars */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M13 4a6 6 0 1 0 3 11 4.8 4.8 0 1 1-3-11z' fill='rgba(254,240,138,0.62)'/%3E%3Ccircle cx='16.5' cy='6' r='1.1' fill='rgba(255,255,255,0.75)'/%3E%3C/svg%3E");
+  background-size: 18px 18px;
+}
+
+.fab-denim {
+  /* Spiderwebs */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg stroke='rgba(255,255,255,0.32)' stroke-width='0.9' fill='none'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cline x1='0' y1='12' x2='24' y2='12'/%3E%3Cline x1='12' y1='0' x2='12' y2='24'/%3E%3Cline x1='3' y1='3' x2='21' y2='21'/%3E%3Cline x1='21' y1='3' x2='3' y2='21'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 20px 20px;
+}
+
+.fab-floral {
+  /* Playful bats */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='18' viewBox='0 0 26 18'%3E%3Cpath d='M13 7c-2-3-5-4-9-2 1 2 1 4 0 6 3-1 5 0 7 2l2 2 2-2c2-2 4-3 7-2-1-2-1-4 0-6-4-2-7-1-9 2z' fill='rgba(30,27,75,0.34)'/%3E%3C/svg%3E");
+  background-size: 22px 15px;
+}
+
+.fab-quilt {
+  /* Stitched diamond & tiny pumpkin sparkles */
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 1.5px, transparent 1.5px 9px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 1.5px, transparent 1.5px 9px);
+}
+
+/* Market Patches */
 .pw-spool-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   justify-content: space-between;
   margin-bottom: 8px;
-  padding: 6px 10px;
+  padding: 6px 11px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1.5px solid rgba(109, 40, 217, 0.22);
+  background: linear-gradient(90deg, #ede9fe, #fff7ed);
+  border: 1.5px solid rgba(109, 40, 217, 0.25);
 }
 
 .pw-spool-label {
@@ -227,236 +407,71 @@
   color: #4c1d95;
 }
 
-/* Player Score Bar */
-.pw-players {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-}
-
-.pw-pcard {
-  background: #ffffff;
-  border: 1.5px solid rgba(30, 41, 82, 0.14);
-  border-radius: 14px;
-  padding: 9px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: 0 4px 12px rgba(30, 41, 82, 0.06);
-}
-
-.pw-pcard.active {
-  border-color: #f59e0b;
-  background: linear-gradient(145deg, #fffdf2, #fef3c7);
-  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.7), 0 8px 18px rgba(245, 158, 11, 0.24);
-}
-
-.pw-pcard-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pw-pcard-name {
-  font-weight: 800;
-  font-size: 13.5px;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pw-pcard-score {
-  font-family: 'Cinzel', Georgia, serif;
-  font-weight: 800;
-  font-size: 16px;
-  color: #b45309;
-}
-
-.pw-pcard-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #475569;
-}
-
-.pw-stat-chip {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 2px 7px;
-  border-radius: 999px;
-}
-
-/* 9x9 Quilt Boards */
-.pw-boards-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pw-quilt-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.pw-quilt-title {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 14px;
-  font-weight: 800;
-  color: #92400e;
-}
-
-.pw-quilt-tools {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.pw-grid {
-  display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  gap: 3px;
-  width: 100%;
-  max-width: 410px;
-  margin: 0 auto;
-  padding: 8px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, #fde68a 0%, #fdba74 52%, #e9d5ff 100%);
-  border: 3px solid #6d28d9;
-  box-shadow: inset 0 3px 10px rgba(88, 28, 135, 0.22), 0 8px 20px rgba(109, 40, 217, 0.18);
-}
-
-.pw-grid-mini {
-  max-width: 215px;
-  padding: 5px;
-  gap: 2px;
-  border-width: 2px;
-}
-
-.pw-sq {
-  aspect-ratio: 1 / 1;
-  border-radius: 4px;
-  background: rgba(255, 250, 240, 0.72);
-  border: 1px dashed rgba(146, 64, 14, 0.26);
-  padding: 0;
-  position: relative;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
-}
-
-.pw-sq.interactive {
-  cursor: pointer;
-}
-
-.pw-sq.filled {
-  border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.pw-sq.leather-sq {
-  border-style: solid;
-  border-color: #fde68a;
-  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.12) 0 3px, transparent 3px 6px);
-}
-
-.pw-sq.preview-ok {
-  background: rgba(16, 185, 129, 0.62) !important;
-  border: 2px solid #047857 !important;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
-  z-index: 2;
-}
-
-.pw-sq.preview-bad {
-  background: rgba(244, 63, 94, 0.58) !important;
-  border: 2px solid #be123c !important;
-  z-index: 2;
-}
-
-.pw-sq.leather-target:hover {
-  background: rgba(245, 158, 11, 0.55) !important;
-  border: 2px solid #92400e !important;
-}
-
-/* Fabric Weave Patterns */
-.fab-stripes { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.28) 0 4px, transparent 4px 8px); }
-.fab-dots { background-image: radial-gradient(rgba(255,255,255,0.5) 22%, transparent 24%); background-size: 8px 8px; }
-.fab-plaid { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.22) 0 3px, transparent 3px 7px), repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0 3px, transparent 3px 7px); }
-.fab-check { background-image: linear-gradient(45deg, rgba(255,255,255,0.28) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.28) 25%, transparent 25%); background-size: 8px 8px; }
-.fab-denim { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.16) 0 2px, transparent 2px 5px); }
-.fab-floral { background-image: radial-gradient(rgba(255,255,255,0.6) 18%, transparent 20%), radial-gradient(rgba(255,255,255,0.35) 14%, transparent 16%); background-size: 9px 9px; background-position: 0 0, 4.5px 4.5px; }
-.fab-quilt { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.24) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.24) 0 1px, transparent 1px 6px); }
-
-/* Market Patches */
 .pw-market-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 9px;
   margin-bottom: 10px;
 }
 
 .pw-patch-card {
   background: #ffffff;
-  border: 2px solid #cbd5e1;
-  border-radius: 14px;
-  padding: 9px 8px;
+  border: 2px solid rgba(109, 40, 217, 0.22);
+  border-radius: 15px;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
-  color: #1e1b4b;
+  color: #2e1065;
+  box-shadow: 0 5px 14px rgba(76, 29, 149, 0.08);
   transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .pw-patch-card:hover:not(:disabled) {
-  transform: translateY(-3px);
-  border-color: #f59e0b;
-  box-shadow: 0 8px 18px rgba(245, 158, 11, 0.24);
+  transform: translateY(-4px);
+  border-color: #f97316;
+  box-shadow: 0 10px 22px rgba(249, 115, 22, 0.26);
 }
 
 .pw-patch-card.selected {
   border-color: #ec4899;
   background: linear-gradient(160deg, #fffdf4 0%, #fce7f3 100%);
-  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.78), 0 10px 22px rgba(236, 72, 153, 0.24);
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.85), 0 10px 24px rgba(236, 72, 153, 0.26);
 }
 
 .pw-patch-name {
   font-family: 'Cinzel', Georgia, serif;
   font-size: 11px;
   font-weight: 800;
-  color: #312e81;
+  color: #4c1d95;
   text-align: center;
+  line-height: 1.15;
 }
 
 .pw-mini-shape {
   display: grid;
-  gap: 2px;
+  gap: 0;
   align-items: center;
   justify-content: center;
-  min-height: 62px;
+  min-height: 68px;
 }
 
 .pw-mini-sq {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px dashed rgba(255, 255, 255, 0.85);
+  width: 17px;
+  height: 17px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(0,0,0,0.18);
 }
 
 .pw-mini-empty {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
 }
 
 .pw-patch-costs {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
   justify-content: center;
   font-size: 11px;
@@ -464,6 +479,9 @@
 }
 
 .pw-cost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   background: #f3e8ff;
   color: #6b21a8;
   padding: 2px 7px;
@@ -478,64 +496,83 @@
 }
 
 .pw-cost-inc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   background: #ecfccb;
   color: #3f6212;
   padding: 2px 7px;
   border-radius: 999px;
 }
 
-/* Upcoming Ring Preview */
 .pw-upcoming {
   display: flex;
   gap: 6px;
   overflow-x: auto;
   padding: 6px 2px 2px;
-  border-top: 1px dashed rgba(146, 64, 14, 0.2);
+  border-top: 1px dashed rgba(109, 40, 217, 0.22);
 }
 
 .pw-up-chip {
-  min-width: 78px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid #e2e8f0;
+  min-width: 82px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #ddd6fe;
   border-radius: 10px;
-  padding: 5px;
+  padding: 5px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
   font-size: 9.5px;
   font-weight: 700;
-  color: #64748b;
+  color: #5b21b6;
   flex-shrink: 0;
 }
 
-/* Leather Banner */
 .pw-leather-banner {
-  background: linear-gradient(135deg, #f3e8ff 0%, #ffedd5 100%);
+  background: linear-gradient(135deg, #f3e8ff 0%, #fef3c7 100%);
   border: 2px solid #7e22ce;
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   font-size: 13px;
   font-weight: 700;
   color: #4c1d95;
   margin-bottom: 10px;
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pw-target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fef9c3;
+  color: #92400e;
+  border: 1.5px solid #f59e0b;
 }
 
 .pw-opponent-box {
-  margin-top: 10px;
+  margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(30, 41, 82, 0.14);
+  border-top: 1px dashed rgba(88, 28, 135, 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
+  gap: 6px;
+  font-size: 12px;
   font-weight: 700;
-  color: #475569;
+  color: #4c1d95;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .pw-main {
     grid-template-columns: 1fr;
   }

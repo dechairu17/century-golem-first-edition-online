@@ -4,7 +4,7 @@ Platform katalog boardgame klasik versi web yang dibangun secara modular sebagai
 
 ## Game yang Tersedia
 1. **Century: Golem First Edition** *(Tersedia)* — 2–5 pemain, Bot AI (3 level), Online Multiplayer real-time, pop-up aksi & jeda giliran yang bisa diatur, ilustrasi orisinal.
-2. **Patchwork** *(Tersedia)* — 2 pemain, papan selimut 9×9 interaktif (putar `R`, balik `F`, preview live), jalur waktu 0–53, Tambalan Kulit, Bonus 7×7, Bot AI (3 level), Online Room Supabase Realtime.
+2. **Patchwork: Halloween Edition** *(Tersedia)* — 2 pemain, tema Halloween ceria (Koin Mata Ajaib, Tambalan Nisan 1×1, 33 kain labu/topi penyihir/hantu/kelelawar), papan 9×9 interaktif (putar `R`, balik `F`, preview live), jalur waktu 0–53, Bonus 7×7, Bot AI (3 level), Online Room Supabase Realtime.
 3. **Mahjong 4 Pemain** *(Tersedia)* — 136 ubin klasik gaya Hong Kong (Bola, Bambu, Karakter, Angin, Naga), aksi Chow/Pung/Kong/Tsumo/HU, skor Fan otomatis, Bot AI (3 level), dan room online Supabase Realtime.
 4. **Misi Rahasia** *(Segera Hadir)*
 

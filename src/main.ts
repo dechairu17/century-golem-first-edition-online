@@ -99,7 +99,7 @@ async function openPatchwork(initialTab: 'local' | 'host' | 'join' = 'local') {
     activeGame = null;
   }
   activeView = 'patchwork';
-  document.title = 'Patchwork — Boardgame Digital by dechairu';
+  document.title = 'Patchwork: Halloween Edition — Boardgame Digital by dechairu';
   root!.innerHTML = `<div class="hub-loading">Memuat Patchwork...</div>`;
 
   const nextHash =

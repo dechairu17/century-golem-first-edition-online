@@ -116,7 +116,7 @@ export function createInitialPatchworkState(
         playerId: 'system',
         playerName: 'Sistem',
         playerColor: '#f59e0b',
-        text: `Permainan Patchwork dimulai! ${configs[0].name} mendapat giliran pertama.`,
+        text: `Patchwork: Halloween Edition dimulai! ${configs[0].name} mendapat giliran pertama.`,
         kind: 'system',
       },
     ],
@@ -189,7 +189,7 @@ function advancePlayerToken(
   const incomeGained = incomeCount * player.buttonIncomeTotal;
   if (incomeGained > 0) {
     player.buttons += incomeGained;
-    pushLog(state, player, `menerima pendapatan +${incomeGained} kancing (${incomeCount}× ikon kancing).`, 'income');
+    pushLog(state, player, `menerima pendapatan +${incomeGained} Mata Ajaib (${incomeCount}× ikon mata).`, 'income');
   }
 
   // Claim any crossed 1x1 leather patches
@@ -281,12 +281,12 @@ export function applyPatchworkAction(
       pushLog(
         state,
         active,
-        `maju ${steps} langkah di jalur waktu (+${steps} kancing)${leathersGained > 0 ? ` & dapat ${leathersGained} Tambalan Kulit!` : '.'}`,
+        `maju ${steps} langkah di jalur waktu (+${steps} Mata Ajaib)${leathersGained > 0 ? ` & dapat ${leathersGained} Tambalan Nisan!` : '.'}`,
         'advance',
       );
       setLastEvent(state, active, {
         kind: 'advance',
-        badge: 'Maju & Ambil Kancing',
+        badge: 'Maju & Ambil Mata',
         steps,
         buttonsDelta: steps,
         incomeGained,
@@ -302,7 +302,7 @@ export function applyPatchworkAction(
       if (!picked) return { ok: false, reason: 'Kain yang dipilih tidak tersedia.' };
       const patch = picked.patch;
       if (active.buttons < patch.buttonCost) {
-        return { ok: false, reason: `Kancing tidak cukup (butuh ${patch.buttonCost}).` };
+        return { ok: false, reason: `Koin Mata tidak cukup (butuh ${patch.buttonCost}).` };
       }
 
       const cells = transformCells(patch.cells, action.rotation, action.flipped);
@@ -339,7 +339,7 @@ export function applyPatchworkAction(
       pushLog(
         state,
         active,
-        `menjahit "${patch.name}" (bayar ${patch.buttonCost} kancing, maju ${steps} waktu${patch.buttonIncome > 0 ? `, +${patch.buttonIncome} ikon kancing` : ''}).`,
+        `menjahit "${patch.name}" (bayar ${patch.buttonCost} Mata, maju ${steps} waktu${patch.buttonIncome > 0 ? `, +${patch.buttonIncome} ikon mata` : ''}).`,
         'buy',
       );
       setLastEvent(state, active, {
@@ -375,10 +375,10 @@ export function applyPatchworkAction(
         pushLog(state, active, 'berhasil mengisi kotak 7×7 & merebut Bonus +7 poin!', 'bonus');
       }
 
-      pushLog(state, active, `memasang Tambalan Kulit 1×1 di (${action.row + 1}, ${action.col + 1}).`, 'leather');
+      pushLog(state, active, `memasang Tambalan Nisan 1×1 di (${action.row + 1}, ${action.col + 1}).`, 'leather');
       setLastEvent(state, active, {
         kind: 'leather',
-        badge: 'Tambalan Kulit 1×1',
+        badge: 'Tambalan Nisan 1×1',
         patchName: LEATHER_PATCH_DEF.name,
         patchColor: LEATHER_PATCH_DEF.color,
         got7x7,

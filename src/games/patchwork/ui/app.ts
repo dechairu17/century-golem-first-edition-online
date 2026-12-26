@@ -402,10 +402,10 @@ export class PatchworkApp {
     return `
       <div class="lobby-wrap">
         <div class="lobby-hero">
-          <div class="hero-badge">Duel Puzzle Kain · 2 Pemain</div>
+          <div class="hero-badge">🎃 Duel Kain Spooky Ceria · 2 Pemain</div>
           <h1 class="hero-title">PATCHWORK</h1>
-          <div class="hero-subtitle">Boardgame Digital by dechairu</div>
-          <img src="/art/cover_patchwork.jpg" alt="Patchwork" style="width:min(360px,88vw);border-radius:16px;border:3px solid #fff;box-shadow:0 10px 26px rgba(30,41,82,0.22);margin-top:8px" />
+          <div class="hero-subtitle">Halloween Edition · by dechairu</div>
+          <img src="/art/cover_patchwork.jpg" alt="Patchwork Halloween Edition" style="width:min(380px,90vw);border-radius:16px;border:3px solid #fde68a;box-shadow:0 12px 30px rgba(88,28,135,0.3);margin-top:8px" />
         </div>
 
         <div class="lobby-card">
@@ -431,7 +431,7 @@ export class PatchworkApp {
   private renderLocalTab(): string {
     return `
       <p class="lobby-section-note">
-        Jahit kain terbaik ke papan <b>9×9</b> milikmu! Setiap petak kosong di akhir permainan bernilai <b>−2 poin</b>, kancing bernilai <b>+1 poin</b>, dan kotak <b>7×7</b> pertama dapat bonus <b>+7 poin</b>.
+        Jahit kain Halloween (labu, topi penyihir, kelelawar, hantu) ke papan <b>9×9</b>! Setiap petak kosong bernilai <b>−2 poin</b>, 👁️ <b>Mata Ajaib</b> bernilai <b>+1 poin</b>, dan kotak <b>7×7</b> pertama dapat bonus <b>+7 poin</b>.
       </p>
       <div class="seat-list">
         ${this.localSeats
@@ -547,7 +547,7 @@ export class PatchworkApp {
         <header class="pw-hud">
           <div class="pw-hud-left">
             <button class="btn-icon btn-sm" data-pw="hub">🏠 Katalog</button>
-            <span class="pw-brand">PATCHWORK</span>
+            <span class="pw-brand">🎃 PATCHWORK: HALLOWEEN</span>
             <span class="hud-pill">${s.bonus7x7Available ? '🏅 Bonus 7×7 (+7) Tersedia' : '🏅 Bonus 7×7 Sudah Direbut'}</span>
             ${this.isOnline && this.onlineCode ? `<span class="hud-pill hud-room">Room ${escapeHtml(this.onlineCode)}</span>` : ''}
           </div>
@@ -562,7 +562,7 @@ export class PatchworkApp {
         <section class="pw-track-panel">
           <div class="pw-track-head">
             <span class="pw-track-title">⏳ Jalur Waktu (0 – 53)</span>
-            <span>Giliran: <b>${escapeHtml(active.name)}</b>${active.isBot ? ' 🤖' : ''} · 🔵 Pendapatan Kancing · 🟫 Tambalan Kulit</span>
+            <span>Giliran: <b>${escapeHtml(active.name)}</b>${active.isBot ? ' 🤖' : ''} · 👁️ Pendapatan Mata · 🪦 Tambalan Nisan</span>
           </div>
           <div class="pw-track-scroll">
             ${Array.from({ length: TRACK_END + 1 })
@@ -582,7 +582,7 @@ export class PatchworkApp {
                         )
                         .join('')}
                     </div>
-                    <span>${isFin ? '🏁' : isLth ? '🟫' : isInc ? '🔵' : ''}</span>
+                    <span>${isFin ? '🏁' : isLth ? '🪦' : isInc ? '👁️' : ''}</span>
                   </div>
                 `;
               })
@@ -602,7 +602,7 @@ export class PatchworkApp {
                 <div class="pw-pcard-score">${livePatchworkScore(p)} pts</div>
               </div>
               <div class="pw-pcard-stats">
-                <span class="pw-stat-chip">🔵 ${p.buttons} kancing</span>
+                <span class="pw-stat-chip">👁️ ${p.buttons} mata</span>
                 <span class="pw-stat-chip">📈 +${p.buttonIncomeTotal}/ikon</span>
                 <span class="pw-stat-chip">⏳ ${p.position}/53</span>
                 <span class="pw-stat-chip">⬜ ${countEmptySquares(p.grid)} kosong</span>
@@ -634,7 +634,7 @@ export class PatchworkApp {
 
             ${
               isPlacingLeather
-                ? `<div class="pw-leather-banner">🟫 Kamu mendapatkan <b>Tambalan Kulit 1×1</b>! Klik salah satu petak kosong di papanmu (${viewer.pendingLeathers} tersisa).</div>`
+                ? `<div class="pw-leather-banner">🪦 Kamu mendapatkan <b>Tambalan Nisan 1×1</b>! Klik salah satu petak kosong di papanmu (${viewer.pendingLeathers} tersisa).</div>`
                 : selectedPatch
                   ? `<div class="status-banner" style="margin:0 0 8px">Arahkan kursor & klik petak di papan untuk menjahit <b>${escapeHtml(selectedPatch.name)}</b> (tekan <b>R</b> putar / <b>F</b> balik).</div>`
                   : ''
@@ -653,13 +653,13 @@ export class PatchworkApp {
             <div class="pw-quilt-header">
               <div class="pw-quilt-title">🧺 3 Kain Berikutnya</div>
               <button class="btn-gold btn-sm" data-pw="advance" ${myTurn && s.phase === 'playing' ? '' : 'disabled'}>
-                ⏩ Maju (+${Math.max(0, Math.min(TRACK_END, opponent.position + 1) - viewer.position)} kancing)
+                ⏩ Maju (+${Math.max(0, Math.min(TRACK_END, opponent.position + 1) - viewer.position)} mata)
               </button>
             </div>
             <p class="lobby-section-note" style="margin-bottom:8px">
               ${
                 myTurn && s.phase === 'playing'
-                  ? 'Pilih salah satu dari 3 kain di bawah lalu klik papan 9×9, atau klik <b>Maju</b> untuk mengumpulkan kancing.'
+                  ? 'Pilih salah satu dari 3 kain di bawah lalu klik papan 9×9, atau klik <b>Maju</b> untuk mengumpulkan Mata Ajaib.'
                   : `Menunggu <b>${escapeHtml(active.name)}</b> melangkah...`
               }
             </p>
@@ -673,7 +673,7 @@ export class PatchworkApp {
                       <span class="pw-patch-name">${escapeHtml(patch.name)}</span>
                       ${this.renderMiniShape(patch)}
                       <div class="pw-patch-costs">
-                        <span class="pw-cost-btn">🔵 ${patch.buttonCost}</span>
+                        <span class="pw-cost-btn">👁️ ${patch.buttonCost}</span>
                         <span class="pw-cost-time">⏳ ${patch.timeCost}</span>
                         ${patch.buttonIncome > 0 ? `<span class="pw-cost-inc">+${patch.buttonIncome}</span>` : ''}
                       </div>
@@ -688,7 +688,7 @@ export class PatchworkApp {
               ${Array.from({ length: Math.min(6, Math.max(0, s.ring.length - 3)) })
                 .map((_, idx) => {
                   const p = s.ring[(s.spoolIndex + 3 + idx) % s.ring.length];
-                  return `<div class="pw-up-chip"><span>${escapeHtml(p.name)}</span><span>🔵${p.buttonCost} ⏳${p.timeCost}</span></div>`;
+                  return `<div class="pw-up-chip"><span>${escapeHtml(p.name)}</span><span>👁️${p.buttonCost} ⏳${p.timeCost}</span></div>`;
                 })
                 .join('')}
             </div>
@@ -789,12 +789,12 @@ export class PatchworkApp {
         <div class="ap-detail">
           ${event.patchName ? `<span class="ap-card-name">“${escapeHtml(event.patchName)}”</span>` : ''}
           <div style="font-size:13px;font-weight:700;color:#334155">
-            ${event.kind === 'advance' ? `Maju <b>${event.steps}</b> langkah · <b>+${event.buttonsDelta}</b> kancing` : ''}
-            ${event.kind === 'buy' ? `Bayar <b>${Math.abs(event.buttonsDelta ?? 0)}</b> kancing · Maju <b>${event.steps}</b> waktu` : ''}
+            ${event.kind === 'advance' ? `Maju <b>${event.steps}</b> langkah · <b>+${event.buttonsDelta}</b> Mata Ajaib` : ''}
+            ${event.kind === 'buy' ? `Bayar <b>${Math.abs(event.buttonsDelta ?? 0)}</b> Mata · Maju <b>${event.steps}</b> waktu` : ''}
             ${event.kind === 'leather' ? `Menutup 1 petak kosong di papan!` : ''}
           </div>
-          ${event.incomeGained ? `<span class="ap-tag-bonus">🔵 Pendapatan +${event.incomeGained} kancing!</span>` : ''}
-          ${event.leathersGained ? `<span class="ap-tag-pay">🟫 +${event.leathersGained} Tambalan Kulit!</span>` : ''}
+          ${event.incomeGained ? `<span class="ap-tag-bonus">👁️ Pendapatan +${event.incomeGained} Mata Ajaib!</span>` : ''}
+          ${event.leathersGained ? `<span class="ap-tag-pay">🪦 +${event.leathersGained} Tambalan Nisan!</span>` : ''}
           ${event.got7x7 ? `<span class="ap-final-alert">🏅 Bonus Kotak 7×7 (+7 poin)!</span>` : ''}
         </div>
         <div class="ap-timer-bar" style="animation-duration:${ms}ms"></div>
@@ -811,7 +811,7 @@ export class PatchworkApp {
           <div style="text-align:center">
             <div style="font-size:38px">🏆</div>
             <h2>${escapeHtml(scores[0].name)} Menang!</h2>
-            <p class="modal-sub">Skor akhir = Kancing + Bonus 7×7 − (Petak Kosong × 2)</p>
+            <p class="modal-sub">Skor akhir = Mata Ajaib + Bonus 7×7 − (Petak Kosong × 2)</p>
           </div>
           <div class="podium-list">
             ${scores
@@ -821,7 +821,7 @@ export class PatchworkApp {
                 <div class="podium-rank">${sc.rank === 1 ? '🥇' : '🥈'}</div>
                 <div class="podium-info">
                   <div class="podium-name">${escapeHtml(sc.name)} ${sc.isBot ? '🤖' : ''}</div>
-                  <div class="podium-break">Kancing: +${sc.buttons} · Bonus 7×7: +${sc.bonus7x7} · Kosong (${sc.emptySquares}): −${sc.emptyPenalty}</div>
+                  <div class="podium-break">Mata: +${sc.buttons} · Bonus 7×7: +${sc.bonus7x7} · Kosong (${sc.emptySquares}): −${sc.emptyPenalty}</div>
                 </div>
                 <div class="podium-total">${sc.total}</div>
               </div>`,
@@ -841,13 +841,13 @@ export class PatchworkApp {
     return `
       <div class="modal-backdrop" data-pw="close-rules">
         <div class="modal-card">
-          <h2>📖 Panduan Patchwork (2 Pemain)</h2>
+          <h2>🎃 Panduan Patchwork: Halloween Edition</h2>
           <div class="rules-list">
             <div class="rule-box"><b>Urutan Giliran:</b> Pemain dengan token waktu <b>paling belakang</b> selalu bermain duluan (bisa main beberapa kali berturut-turut!). Jika posisi sama, token yang <b>di atas</b> main duluan.</div>
-            <div class="rule-box"><b>Aksi 1 — Maju & Ambil Kancing:</b> Loncat tepat ke 1 petak di depan lawan. Dapat <b>1 kancing per petak</b> yang dilewati.</div>
-            <div class="rule-box"><b>Aksi 2 — Jahit Kain:</b> Pilih 1 dari <b>3 kain</b> berikutnya, bayar biaya kancing, putar (<b>R</b>) / balik (<b>F</b>), lalu pasang di papan 9×9 tanpa menumpuk. Maju sesuai biaya waktu.</div>
-            <div class="rule-box"><b>Pendapatan & Tambalan Kulit:</b> Saat melewati <b>🔵</b>, dapat kancing sebanyak total ikon kancing di papanmu. Saat melewati <b>🟫</b> pertama kali, langsung dapat Tambalan Kulit 1×1 gratis.</div>
-            <div class="rule-box"><b>Skor Akhir:</b> Setelah keduanya sampai di petak 53: <b>Kancing + Bonus 7×7 (+7) − (Petak Kosong × 2)</b>.</div>
+            <div class="rule-box"><b>Aksi 1 — Maju & Ambil Mata:</b> Loncat tepat ke 1 petak di depan lawan. Dapat <b>1 Koin Mata per petak</b> yang dilewati.</div>
+            <div class="rule-box"><b>Aksi 2 — Jahit Kain:</b> Pilih 1 dari <b>3 kain</b> berikutnya, bayar biaya Mata Ajaib, putar (<b>R</b>) / balik (<b>F</b>), lalu pasang di papan 9×9 tanpa menumpuk. Maju sesuai biaya waktu.</div>
+            <div class="rule-box"><b>Pendapatan & Tambalan Nisan:</b> Saat melewati <b>👁️</b>, dapat Mata sebanyak total ikon mata di papanmu. Saat melewati <b>🪦</b> pertama kali, langsung dapat Tambalan Nisan 1×1 gratis.</div>
+            <div class="rule-box"><b>Skor Akhir:</b> Setelah keduanya sampai di petak 53: <b>Mata Ajaib + Bonus 7×7 (+7) − (Petak Kosong × 2)</b>.</div>
           </div>
           <div class="modal-actions"><button class="btn-gold" data-pw="close-rules">Mengerti!</button></div>
         </div>

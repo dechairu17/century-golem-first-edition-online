@@ -128,177 +128,177 @@ export function hasCompleted7x7(grid: Array<Array<GridCell | null>>): boolean {
 
 export const LEATHER_PATCH_DEF: PatchDef = {
   id: 'leather-1x1',
-  name: 'Tambalan Kulit',
+  name: 'Tambalan Nisan',
   cells: [[0, 0]],
   buttonCost: 0,
   timeCost: 0,
   buttonIncome: 0,
-  color: '#92400e',
-  accent: '#d97706',
-  pattern: 'denim',
+  color: '#3b0764',
+  accent: '#fde047',
+  pattern: 'quilt',
   isLeather: true,
 };
 
 /**
- * 33 balanced polyomino fabric patches inspired by classic Patchwork.
- * Original cozy fabric names, colors & weave patterns.
+ * 33 balanced polyomino fabric patches themed for Patchwork: Halloween Edition!
+ * Playful whimsical palette: pumpkin orange, royal purple, lime green, golden amber, spooky teal.
  */
 export function createPatchDeck(): PatchDef[] {
-  const patches: PatchDef[] = [
-    // Starter 1x2 patch (spool begins immediately clockwise after this!)
+  return [
+    // Starter 1x2 patch (spool starts immediately clockwise after this!)
     {
-      id: 'p-01', name: 'Pita Linen', isSmallStarter: true,
+      id: 'p-01', name: 'Pita Labu', isSmallStarter: true,
       cells: [[0, 0], [0, 1]], buttonCost: 2, timeCost: 1, buttonIncome: 0,
-      color: '#f59e0b', accent: '#fef08a', pattern: 'stripes',
+      color: '#f97316', accent: '#fed7aa', pattern: 'stripes',
     },
     // Small 3-square patches
     {
-      id: 'p-02', name: 'Sudut Apel',
+      id: 'p-02', name: 'Permen Jagung',
       cells: [[0, 0], [1, 0], [1, 1]], buttonCost: 1, timeCost: 3, buttonIncome: 0,
-      color: '#ef4444', accent: '#fecaca', pattern: 'dots',
+      color: '#f59e0b', accent: '#fef3c7', pattern: 'dots',
     },
     {
-      id: 'p-03', name: 'Sudut Mint',
+      id: 'p-03', name: 'Ramuan Limau',
       cells: [[0, 0], [1, 0], [1, 1]], buttonCost: 3, timeCost: 1, buttonIncome: 0,
-      color: '#10b981', accent: '#a7f3d0', pattern: 'plaid',
+      color: '#84cc16', accent: '#ecfccb', pattern: 'plaid',
     },
     {
-      id: 'p-04', name: 'Strip Langit',
+      id: 'p-04', name: 'Strip Hantu',
       cells: [[0, 0], [0, 1], [0, 2]], buttonCost: 2, timeCost: 2, buttonIncome: 0,
-      color: '#38bdf8', accent: '#e0f2fe', pattern: 'stripes',
+      color: '#9333ea', accent: '#f3e8ff', pattern: 'stripes',
     },
     // 4-square patches
     {
-      id: 'p-05', name: 'Kotak Mentari',
+      id: 'p-05', name: 'Kotak Lentera',
       cells: [[0, 0], [0, 1], [1, 0], [1, 1]], buttonCost: 6, timeCost: 5, buttonIncome: 2,
-      color: '#eab308', accent: '#fef9c3', pattern: 'check',
+      color: '#ea580c', accent: '#ffedd5', pattern: 'check',
     },
     {
-      id: 'p-06', name: 'Pita Indigo',
+      id: 'p-06', name: 'Jubah Malam',
       cells: [[0, 0], [0, 1], [0, 2], [0, 3]], buttonCost: 3, timeCost: 3, buttonIncome: 1,
-      color: '#3b82f6', accent: '#dbeafe', pattern: 'denim',
+      color: '#581c87', accent: '#e9d5ff', pattern: 'denim',
     },
     {
-      id: 'p-07', name: 'Liku Rose',
+      id: 'p-07', name: 'Sapu Penyihir',
       cells: [[0, 0], [1, 0], [2, 0], [2, 1]], buttonCost: 4, timeCost: 2, buttonIncome: 1,
-      color: '#ec4899', accent: '#fce7f3', pattern: 'floral',
+      color: '#7c3aed', accent: '#ddd6fe', pattern: 'floral',
     },
     {
-      id: 'p-08', name: 'Liku Koral',
+      id: 'p-08', name: 'Kelelawar Ceria',
       cells: [[0, 0], [1, 0], [2, 0], [2, 1]], buttonCost: 4, timeCost: 6, buttonIncome: 2,
-      color: '#fb7185', accent: '#ffe4e6', pattern: 'dots',
+      color: '#be185d', accent: '#fce7f3', pattern: 'dots',
     },
     {
-      id: 'p-09', name: 'T-Leaf',
+      id: 'p-09', name: 'Daun Racun',
       cells: [[0, 0], [0, 1], [0, 2], [1, 1]], buttonCost: 2, timeCost: 2, buttonIncome: 0,
-      color: '#22c55e', accent: '#dcfce7', pattern: 'plaid',
+      color: '#65a30d', accent: '#d9f99d', pattern: 'plaid',
     },
     {
-      id: 'p-10', name: 'Zigzag Lavender',
+      id: 'p-10', name: 'Jaring Ungu',
       cells: [[0, 1], [0, 2], [1, 0], [1, 1]], buttonCost: 3, timeCost: 2, buttonIncome: 1,
       color: '#a855f7', accent: '#f3e8ff', pattern: 'check',
     },
     {
-      id: 'p-11', name: 'Zigzag Jeruk',
+      id: 'p-11', name: 'Senja Labu',
       cells: [[0, 0], [0, 1], [1, 1], [1, 2]], buttonCost: 7, timeCost: 6, buttonIncome: 3,
-      color: '#f97316', accent: '#ffedd5', pattern: 'stripes',
+      color: '#f97316', accent: '#fde68a', pattern: 'stripes',
     },
     // 5-square patches
     {
-      id: 'p-12', name: 'Mahkota Emas',
+      id: 'p-12', name: 'Topi Penyihir',
       cells: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 1]], buttonCost: 5, timeCost: 4, buttonIncome: 2,
-      color: '#f59e0b', accent: '#fef3c7', pattern: 'quilt',
+      color: '#6d28d9', accent: '#ede9fe', pattern: 'quilt',
     },
     {
-      id: 'p-13', name: 'U-Awan',
+      id: 'p-13', name: 'Kuali Hijau',
       cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]], buttonCost: 1, timeCost: 2, buttonIncome: 0,
-      color: '#06b6d4', accent: '#cffafe', pattern: 'dots',
+      color: '#10b981', accent: '#d1fae5', pattern: 'dots',
     },
     {
-      id: 'p-14', name: 'T-Besar Zamrud',
+      id: 'p-14', name: 'Lampu Jack',
       cells: [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1]], buttonCost: 7, timeCost: 2, buttonIncome: 2,
-      color: '#059669', accent: '#d1fae5', pattern: 'plaid',
+      color: '#ea580c', accent: '#fef08a', pattern: 'plaid',
     },
     {
-      id: 'p-15', name: 'Sayap Berry',
+      id: 'p-15', name: 'Sayap Senja',
       cells: [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2]], buttonCost: 2, timeCost: 1, buttonIncome: 0,
-      color: '#d946ef', accent: '#fae8ff', pattern: 'floral',
+      color: '#c026d3', accent: '#fae8ff', pattern: 'floral',
     },
     {
-      id: 'p-16', name: 'Sudut Lebar',
+      id: 'p-16', name: 'Tudung Misteri',
       cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], buttonCost: 5, timeCost: 3, buttonIncome: 1,
-      color: '#6366f1', accent: '#e0e7ff', pattern: 'denim',
+      color: '#4338ca', accent: '#e0e7ff', pattern: 'denim',
     },
     {
-      id: 'p-17', name: 'Bunga Pagi',
+      id: 'p-17', name: 'Permen Emas',
       cells: [[0, 0], [0, 1], [1, 0], [1, 1], [1, 2]], buttonCost: 2, timeCost: 2, buttonIncome: 0,
-      color: '#fb923c', accent: '#ffedd5', pattern: 'dots',
+      color: '#eab308', accent: '#fef9c3', pattern: 'dots',
     },
     {
-      id: 'p-18', name: 'Surya Ganda',
+      id: 'p-18', name: 'Bulan Panen',
       cells: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]], buttonCost: 8, timeCost: 6, buttonIncome: 3,
-      color: '#eab308', accent: '#fef08a', pattern: 'check',
+      color: '#d97706', accent: '#fef08a', pattern: 'check',
     },
     {
-      id: 'p-19', name: 'Tangga Teal',
+      id: 'p-19', name: 'Tangga Goblin',
       cells: [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2]], buttonCost: 10, timeCost: 4, buttonIncome: 3,
-      color: '#14b8a6', accent: '#ccfbf1', pattern: 'quilt',
+      color: '#84cc16', accent: '#ecfccb', pattern: 'quilt',
     },
     {
-      id: 'p-20', name: 'L-Panjang',
+      id: 'p-20', name: 'Pita Laba-Laba',
       cells: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1]], buttonCost: 10, timeCost: 3, buttonIncome: 2,
-      color: '#2563eb', accent: '#bfdbfe', pattern: 'stripes',
+      color: '#312e81', accent: '#c7d2fe', pattern: 'stripes',
     },
     {
       id: 'p-21', name: 'Selendang Mawar',
       cells: [[0, 0], [0, 1], [1, 1], [1, 2], [1, 3]], buttonCost: 2, timeCost: 3, buttonIncome: 1,
-      color: '#f43f5e', accent: '#ffe4e6', pattern: 'floral',
+      color: '#e11d48', accent: '#ffe4e6', pattern: 'floral',
     },
     {
-      id: 'p-22', name: 'Pagar Biru',
+      id: 'p-22', name: 'Gerbang Kabut',
       cells: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]], buttonCost: 3, timeCost: 4, buttonIncome: 1,
-      color: '#0284c7', accent: '#bae6fd', pattern: 'denim',
+      color: '#4c1d95', accent: '#ddd6fe', pattern: 'denim',
     },
     {
-      id: 'p-23', name: 'Jaring Hijau',
+      id: 'p-23', name: 'Ranting Hantu',
       cells: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 0]], buttonCost: 4, timeCost: 2, buttonIncome: 0,
       color: '#65a30d', accent: '#ecfccb', pattern: 'plaid',
     },
     {
-      id: 'p-24', name: 'Lilin Amber',
+      id: 'p-24', name: 'Lilin Oranye',
       cells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], buttonCost: 7, timeCost: 1, buttonIncome: 1,
-      color: '#d97706', accent: '#fde68a', pattern: 'stripes',
+      color: '#f97316', accent: '#fde68a', pattern: 'stripes',
     },
     // 6-to-8 square hero patches
     {
-      id: 'p-25', name: 'Selimut Pelangi',
+      id: 'p-25', name: 'Selimut Boo',
       cells: [[0, 0], [0, 1], [1, 0], [1, 1], [1, 2], [2, 1]], buttonCost: 1, timeCost: 4, buttonIncome: 1,
       color: '#ec4899', accent: '#fbcfe8', pattern: 'quilt',
     },
     {
-      id: 'p-26', name: 'Gerbang Mint',
+      id: 'p-26', name: 'Makam Lumut',
       cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 2], [2, 0]], buttonCost: 3, timeCost: 6, buttonIncome: 2,
-      color: '#10b981', accent: '#a7f3d0', pattern: 'check',
+      color: '#059669', accent: '#a7f3d0', pattern: 'check',
     },
     {
-      id: 'p-27', name: 'Renda Ungu',
+      id: 'p-27', name: 'Renda Kelelawar',
       cells: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 0], [2, 2]], buttonCost: 1, timeCost: 5, buttonIncome: 1,
-      color: '#8b5cf6', accent: '#ddd6fe', pattern: 'dots',
+      color: '#7e22ce', accent: '#e9d5ff', pattern: 'dots',
     },
     {
-      id: 'p-28', name: 'Taman Anggur',
+      id: 'p-28', name: 'Taman Labu',
       cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]], buttonCost: 7, timeCost: 4, buttonIncome: 2,
-      color: '#9333ea', accent: '#f3e8ff', pattern: 'floral',
+      color: '#ea580c', accent: '#ffedd5', pattern: 'floral',
     },
     {
-      id: 'p-29', name: 'Pita Ombak',
+      id: 'p-29', name: 'Kabut Indigo',
       cells: [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [1, 3]], buttonCost: 4, timeCost: 2, buttonIncome: 0,
-      color: '#0ea5e9', accent: '#bae6fd', pattern: 'denim',
+      color: '#4f46e5', accent: '#e0e7ff', pattern: 'denim',
     },
     {
-      id: 'p-30', name: 'Hati Koral',
+      id: 'p-30', name: 'Hati Penyihir',
       cells: [[0, 0], [0, 1], [1, 1], [1, 2], [2, 0], [2, 1]], buttonCost: 5, timeCost: 5, buttonIncome: 2,
-      color: '#f43f5e', accent: '#fecdd3', pattern: 'quilt',
+      color: '#be185d', accent: '#fecdd3', pattern: 'quilt',
     },
     {
       id: 'p-31', name: 'Jembatan Emas',
@@ -306,17 +306,16 @@ export function createPatchDeck(): PatchDef[] {
       color: '#f59e0b', accent: '#fde68a', pattern: 'plaid',
     },
     {
-      id: 'p-32', name: 'Kastil Biru',
+      id: 'p-32', name: 'Kastil Twilight',
       cells: [[0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [1, 3], [2, 1]], buttonCost: 5, timeCost: 3, buttonIncome: 1,
-      color: '#3b82f6', accent: '#dbeafe', pattern: 'check',
+      color: '#6d28d9', accent: '#ddd6fe', pattern: 'check',
     },
     {
-      id: 'p-33', name: 'Permadani Agung',
+      id: 'p-33', name: 'Labu Raksasa',
       cells: [[0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [1, 3], [2, 1], [2, 2]], buttonCost: 5, timeCost: 3, buttonIncome: 1,
-      color: '#0d9488', accent: '#99f6e4', pattern: 'quilt',
+      color: '#f97316', accent: '#fef08a', pattern: 'quilt',
     },
   ];
-  return patches;
 }
 
 export function shuffle<T>(arr: T[]): T[] {

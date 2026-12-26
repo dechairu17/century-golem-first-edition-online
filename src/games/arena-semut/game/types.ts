@@ -6,6 +6,24 @@ export type ItemId = 'plus1' | 'plus2' | 'dmg50' | 'teleport' | 'heal';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
+export type HatId = 'explorer' | 'crown' | 'wizard' | 'bandana';
+export type WingId = 'none' | 'fairy' | 'angel' | 'fire';
+export type PetId = 'none' | 'ladybug' | 'bee' | 'firefly';
+
+export interface PlayerProfile {
+  level: number;
+  xp: number;
+  coins: number;
+  stones: number; // Batu Tempa
+  forgeLevel: number; // 0..12
+  wins: number;
+  bossWins: number;
+  hat: HatId;
+  wing: WingId;
+  pet: PetId;
+  bodyColor: string;
+}
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;
@@ -22,6 +40,7 @@ export interface ItemDef {
   id: ItemId;
   name: string;
   shortLabel: string;
+  hotkey: string;
   energyCost: number;
   icon: string;
   color: string;
@@ -32,9 +51,15 @@ export interface AntConfig {
   name: string;
   team: 0 | 1;
   isBot: boolean;
+  isBoss?: boolean;
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
+  hat?: HatId;
+  wing?: WingId;
+  pet?: PetId;
+  forgeLevel?: number;
+  maxHp?: number;
 }
 
 export interface AntState {
@@ -43,9 +68,14 @@ export interface AntState {
   team: 0 | 1;
   seatIndex: number;
   isBot: boolean;
+  isBoss: boolean;
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
+  hat: HatId;
+  wing: WingId;
+  pet: PetId;
+  forgeLevel: number;
   x: number;
   y: number;
   facing: 1 | -1;
@@ -57,10 +87,12 @@ export interface AntState {
   maxStamina: number;
   energy: number;
   maxEnergy: number;
+  rage: number; // 0..100 for POW Super Skill!
+  powActive: boolean;
   weapon: WeaponId;
   lastPower: number | null;
   usedItems: ItemId[];
-  pendingShots: number; // extra shots queued via +1/+2
+  pendingShots: number;
   dmgMultiplier: number;
   teleportActive: boolean;
   hurtTimer: number;
@@ -76,9 +108,12 @@ export interface ShotCommand {
   angle: number;
   power: number; // 10..100
   weapon: WeaponId;
-  extraShots: number; // 0, 1, 2
+  extraShots: number;
   dmgMultiplier: number;
   isTeleport: boolean;
+  isPow: boolean;
+  forgeLevel: number;
+  petBonus: boolean;
 }
 
 export interface LobbyPlayer {
@@ -96,6 +131,10 @@ export interface MatchResult {
   winningTeam: 0 | 1 | 'draw';
   winnerNames: string[];
   turns: number;
+  rewardCoins?: number;
+  rewardStones?: number;
+  rewardXp?: number;
+  isBossBattle?: boolean;
 }
 
 export type ArenaNetMessage =

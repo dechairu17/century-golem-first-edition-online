@@ -44,11 +44,11 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 };
 
 export const ITEMS: Record<ItemId, ItemDef> = {
-  plus1: { id: 'plus1', name: 'Tembak +1', shortLabel: '+1', energyCost: 40, icon: '✖️2', color: '#f59e0b' },
-  plus2: { id: 'plus2', name: 'Triple +2', shortLabel: '+2', energyCost: 75, icon: '✖️3', color: '#ea580c' },
-  dmg50: { id: 'dmg50', name: 'Daya +50%', shortLabel: '+50%', energyCost: 45, icon: '🔥', color: '#e11d48' },
-  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
-  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', energyCost: 55, icon: '🍯', color: '#10b981' },
+  plus1: { id: 'plus1', name: 'Tembak +1', shortLabel: '+1', hotkey: '1', energyCost: 40, icon: '✖️2', color: '#f59e0b' },
+  plus2: { id: 'plus2', name: 'Triple +2', shortLabel: '+2', hotkey: '2', energyCost: 75, icon: '✖️3', color: '#ea580c' },
+  dmg50: { id: 'dmg50', name: 'Daya +50%', shortLabel: '+50%', hotkey: '3', energyCost: 45, icon: '🔥', color: '#e11d48' },
+  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', hotkey: '4', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
+  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', hotkey: '5', energyCost: 55, icon: '🍯', color: '#10b981' },
 };
 
 export interface MapMeta {

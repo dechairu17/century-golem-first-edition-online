@@ -18,18 +18,33 @@ import {
   mulberry32,
 } from '../game/physics';
 import { computeBotShot } from '../game/ai';
+import {
+  HATS,
+  PETS,
+  WINGS,
+  addReward,
+  attemptForge,
+  getForgeInfo,
+  loadProfile,
+  saveProfile,
+  xpNeededForLevel,
+} from '../game/profile';
 import { arenaSfx, isArenaMuted, setArenaMuted } from '../game/sound';
 import { ArenaMultiplayer, normalizeRoomCode } from '../net/multiplayer';
 import type {
   AntConfig,
   AntState,
   BotDifficulty,
+  HatId,
   ItemId,
   LobbyPlayer,
   MapId,
   MatchResult,
+  PetId,
+  PlayerProfile,
   ShotCommand,
   WeaponId,
+  WingId,
 } from '../game/types';
 
 interface Projectile {
@@ -42,6 +57,8 @@ interface Projectile {
   dmgMultiplier: number;
   isTeleport: boolean;
   isSub: boolean;
+  isPow: boolean;
+  isPetOrb: boolean;
   hasSplit: boolean;
   age: number;
   trail: Array<{ x: number; y: number }>;
@@ -79,12 +96,15 @@ export class ArenaSemutApp {
   private onBackToHub: () => void;
 
   private screen: 'lobby' | 'game' = 'lobby';
-  private tab: 'local' | 'host' | 'join' = 'local';
+  private tab: 'local' | 'forge' | 'host' | 'join' = 'local';
   private selectedMap: MapId = 'meadow';
   private myName = 'Semut 1';
   private myPlayerId = `as-${Math.random().toString(36).slice(2, 9)}`;
+  private profile: PlayerProfile = loadProfile();
+  private forgeMsg = '';
+  private forgeOk = false;
 
-  private localMode: '1v1-bot' | '1v1-local' | '2v2-bot' = '1v1-bot';
+  private localMode: 'boss-pve' | '1v1-bot' | '1v1-local' | '2v2-bot' = 'boss-pve';
   private botDiff: BotDifficulty = 'normal';
 
   // Online
@@ -110,12 +130,13 @@ export class ArenaSemutApp {
   private turnNumber = 1;
   private wind = 0;
   private turnTimer = 30;
+  private isBossBattle = false;
   private matchResult: MatchResult | null = null;
 
   // Real-time simulation
   private phase: 'aim' | 'firing' | 'settling' | 'ended' = 'aim';
   private projectiles: Projectile[] = [];
-  private shotQueue: Array<{ shot: ShotCommand; delay: number }> = [];
+  private shotQueue: Array<{ shot: ShotCommand; delay: number; angleOffset?: number; isPetOrb?: boolean }> = [];
   private particles: Particle[] = [];
   private floatTexts: FloatingText[] = [];
   private windLeaves: Array<{ x: number; y: number; size: number; speed: number }> = [];
@@ -181,6 +202,7 @@ export class ArenaSemutApp {
       },
       onStartMatch: (msg) => {
         this.isOnline = true;
+        this.isBossBattle = false;
         this.initMatch(msg.mapId, msg.seed, msg.ants);
       },
       onMoveUpdate: (msg) => {
@@ -202,16 +224,13 @@ export class ArenaSemutApp {
         if (a) a.weapon = weapon;
         this.syncHudDom();
       },
-      onFire: (shot) => {
-        this.executeShotLocal(shot);
-      },
+      onFire: (shot) => this.executeShotLocal(shot),
       onTurnSync: (msg) => {
         this.activeSeat = msg.activeSeat;
         this.wind = msg.wind;
         this.turnNumber = msg.turnNumber;
         this.turnTimer = 30;
         this.phase = 'aim';
-        // Only sync non-destructive authoritative stats
         for (const inc of msg.ants) {
           const loc = this.ants.find((x) => x.id === inc.id);
           if (loc) {
@@ -221,6 +240,8 @@ export class ArenaSemutApp {
             loc.y = inc.y;
             loc.stamina = inc.stamina;
             loc.energy = inc.energy;
+            loc.rage = inc.rage;
+            loc.powActive = false;
             loc.usedItems = [];
             loc.pendingShots = 0;
             loc.dmgMultiplier = 1;
@@ -312,23 +333,41 @@ export class ArenaSemutApp {
 
   private startLocalMatch() {
     this.isOnline = false;
-    const cfgs: AntConfig[] = [];
-    if (this.localMode === '1v1-bot') {
+    this.isBossBattle = this.localMode === 'boss-pve';
+    const me: AntConfig = {
+      id: 'a1',
+      name: this.myName || 'Semut Ku',
+      team: 0,
+      isBot: false,
+      botDifficulty: 'normal',
+      color: this.profile.bodyColor,
+      hatColor: '#fde047',
+      hat: this.profile.hat,
+      wing: this.profile.wing,
+      pet: this.profile.pet,
+      forgeLevel: this.profile.forgeLevel,
+      maxHp: 1000 + (this.profile.level - 1) * 60,
+    };
+
+    const cfgs: AntConfig[] = [me];
+    if (this.localMode === 'boss-pve') {
       cfgs.push(
-        { id: 'a1', name: this.myName || 'Semut Merah', team: 0, isBot: false, botDifficulty: 'normal', color: '#ef4444', hatColor: '#fde047' },
-        { id: 'b1', name: 'Bot Semut', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#0ea5e9', hatColor: '#a7f3d0' },
+        { id: 'ally1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: 'normal', color: '#f97316', hatColor: '#fef08a', hat: 'bandana', wing: 'none', pet: 'bee', forgeLevel: 2, maxHp: 900 },
+        { id: 'boss', name: 'Ratu Kumbang', team: 1, isBot: true, isBoss: true, botDifficulty: this.botDiff, color: '#6b21a8', hatColor: '#fde047', hat: 'crown', wing: 'fire', pet: 'none', forgeLevel: 4, maxHp: 2100 },
       );
+    } else if (this.localMode === '1v1-bot') {
+      cfgs.push({
+        id: 'b1', name: 'Bot Rival', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#0ea5e9', hatColor: '#a7f3d0', hat: 'wizard', wing: 'fairy', pet: 'firefly', forgeLevel: Math.max(0, this.profile.forgeLevel - 1),
+      });
     } else if (this.localMode === '1v1-local') {
-      cfgs.push(
-        { id: 'a1', name: 'Pemain 1', team: 0, isBot: false, botDifficulty: 'normal', color: '#ef4444', hatColor: '#fde047' },
-        { id: 'a2', name: 'Pemain 2', team: 1, isBot: false, botDifficulty: 'normal', color: '#0ea5e9', hatColor: '#f9a8d4' },
-      );
+      cfgs.push({
+        id: 'a2', name: 'Pemain 2', team: 1, isBot: false, botDifficulty: 'normal', color: '#0ea5e9', hatColor: '#f9a8d4', hat: 'crown', wing: 'angel', pet: 'bee', forgeLevel: 0,
+      });
     } else {
       cfgs.push(
-        { id: 'a1', name: this.myName || 'Semut 1', team: 0, isBot: false, botDifficulty: 'normal', color: '#ef4444', hatColor: '#fde047' },
-        { id: 'b1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: this.botDiff, color: '#f97316', hatColor: '#fef08a' },
-        { id: 'b2', name: 'Bot Biru', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#0ea5e9', hatColor: '#bae6fd' },
-        { id: 'b3', name: 'Bot Ungu', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#8b5cf6', hatColor: '#ddd6fe' },
+        { id: 'b1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: this.botDiff, color: '#f97316', hatColor: '#fef08a', hat: 'bandana', wing: 'none', pet: 'bee', forgeLevel: 1 },
+        { id: 'b2', name: 'Bot Biru', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#0ea5e9', hatColor: '#bae6fd', hat: 'wizard', wing: 'fairy', pet: 'firefly', forgeLevel: 2 },
+        { id: 'b3', name: 'Bot Ungu', team: 1, isBot: true, botDifficulty: this.botDiff, color: '#8b5cf6', hatColor: '#ddd6fe', hat: 'crown', wing: 'none', pet: 'none', forgeLevel: 2 },
       );
     }
     this.initMatch(this.selectedMap, Math.floor(Math.random() * 999999), cfgs);
@@ -340,27 +379,35 @@ export class ArenaSemutApp {
     this.paintTerrainBitmap(seed);
 
     const team0Xs = configs.filter((c) => c.team === 0).length === 1 ? [210] : [165, 290];
-    const team1Xs = configs.filter((c) => c.team === 1).length === 1 ? [980] : [900, 1025];
+    const team1Xs = configs.filter((c) => c.team === 1).length === 1 ? [960] : [900, 1025];
     let t0i = 0;
     let t1i = 0;
 
     this.ants = configs.map((c, idx) => {
       const x = c.team === 0 ? team0Xs[t0i++] : team1Xs[t1i++];
       const sy = findSurfaceY(this.mask, x, 60) ?? 320;
+      const maxHp = c.maxHp ?? 1000;
       return {
         ...c,
+        isBoss: Boolean(c.isBoss),
+        hat: c.hat ?? 'explorer',
+        wing: c.wing ?? 'none',
+        pet: c.pet ?? 'none',
+        forgeLevel: c.forgeLevel ?? 0,
         seatIndex: idx,
         x,
         y: sy,
         facing: c.team === 0 ? 1 : -1,
         angle: 45,
-        hp: 1000,
-        maxHp: 1000,
+        hp: maxHp,
+        maxHp,
         alive: true,
         stamina: 100,
         maxStamina: 100,
         energy: 100,
         maxEnergy: 100,
+        rage: c.isBoss ? 25 : 40, // slight starting rage so POW arrives quickly!
+        powActive: false,
         weapon: 'bazooka',
         lastPower: null,
         usedItems: [],
@@ -385,7 +432,7 @@ export class ArenaSemutApp {
     this.floatTexts = [];
     this.charging = false;
     this.chargePower = 0;
-    this.botThinkTimer = 1.1;
+    this.botThinkTimer = 1.05;
 
     this.screen = 'game';
     this.render();
@@ -425,7 +472,7 @@ export class ArenaSemutApp {
           depth += 1;
           const p = idx * 4;
           const grain = (rng() - 0.5) * 14;
-          const c = depth <= 14 ? topC : depth <= 95 ? midC : deepC;
+          const c = depth <= 15 ? topC : depth <= 95 ? midC : deepC;
           d[p] = Math.max(0, Math.min(255, c[0] + grain));
           d[p + 1] = Math.max(0, Math.min(255, c[1] + grain));
           d[p + 2] = Math.max(0, Math.min(255, c[2] + grain));
@@ -448,23 +495,44 @@ export class ArenaSemutApp {
 
   private onKeyDown(e: KeyboardEvent) {
     if (this.screen !== 'game') return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
-      e.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+    const k = e.key.toLowerCase();
+    this.keys.add(k);
+    if (k === ' ' && !this.charging && this.isMyControl()) this.startCharging();
+    if (this.isMyControl()) {
+      if (k === '1') this.useItem('plus1');
+      if (k === '2') this.useItem('plus2');
+      if (k === '3') this.useItem('dmg50');
+      if (k === '4') this.useItem('teleport');
+      if (k === '5') this.useItem('heal');
+      if (k === 'p') this.togglePow();
+      if (k === 'q') this.cycleWeapon(-1);
+      if (k === 'e') this.cycleWeapon(1);
     }
-    this.keys.add(e.key.toLowerCase());
-    if (e.key === ' ' && !this.charging && this.isMyControl()) {
-      this.startCharging();
-    }
-    if (e.key === '1' && this.isMyControl()) this.selectWeapon('bazooka');
-    if (e.key === '2' && this.isMyControl()) this.selectWeapon('mortar');
-    if (e.key === '3' && this.isMyControl()) this.selectWeapon('cluster');
   }
 
   private onKeyUp(e: KeyboardEvent) {
     this.keys.delete(e.key.toLowerCase());
-    if (e.key === ' ' && this.charging) {
-      this.releaseShot();
+    if (e.key === ' ' && this.charging) this.releaseShot();
+  }
+
+  private cycleWeapon(dir: 1 | -1) {
+    const active = this.ants[this.activeSeat];
+    if (!active) return;
+    const order: WeaponId[] = ['bazooka', 'mortar', 'cluster'];
+    const idx = order.indexOf(active.weapon);
+    this.selectWeapon(order[(idx + dir + order.length) % order.length]);
+  }
+
+  private togglePow() {
+    const active = this.ants[this.activeSeat];
+    if (!active || !this.isMyControl() || active.rage < 100) return;
+    active.powActive = !active.powActive;
+    if (active.powActive) {
+      arenaSfx.powerup();
+      this.spawnFloat(active.x, active.y - 44, '⚡ POW SIAP!', '#fde047');
     }
+    this.syncHudDom();
   }
 
   private startCharging() {
@@ -496,7 +564,14 @@ export class ArenaSemutApp {
       extraShots: active.pendingShots,
       dmgMultiplier: active.dmgMultiplier,
       isTeleport: active.teleportActive,
+      isPow: active.powActive,
+      forgeLevel: active.forgeLevel,
+      petBonus: active.pet !== 'none' && !active.teleportActive,
     };
+    if (active.powActive) {
+      active.rage = 0;
+      active.powActive = false;
+    }
     this.executeShotLocal(shot);
     if (this.isOnline) this.mp.send({ type: 'FIRE', shot });
   }
@@ -534,13 +609,12 @@ export class ArenaSemutApp {
       ant.healCharges -= 1;
       const healAmt = Math.min(280, ant.maxHp - ant.hp);
       ant.hp += healAmt;
-      this.spawnFloat(ant.x, ant.y - 36, `+${healAmt} HP`, '#10b981');
+      this.spawnFloat(ant.x, ant.y - 42, `+${healAmt} HP`, '#10b981');
       arenaSfx.heal();
       if (isLocal) this.syncHudDom();
       return true;
     }
-
-    this.spawnFloat(ant.x, ant.y - 36, `${def.icon} ${def.shortLabel}!`, def.color);
+    this.spawnFloat(ant.x, ant.y - 42, `${def.icon} ${def.shortLabel}!`, def.color);
     arenaSfx.powerup();
     if (isLocal) this.syncHudDom();
     return true;
@@ -558,25 +632,39 @@ export class ArenaSemutApp {
     this.phase = 'firing';
     this.charging = false;
     this.shotQueue = [];
-    const totalShots = shot.isTeleport ? 1 : 1 + shot.extraShots;
-    for (let i = 0; i < totalShots; i++) {
-      this.shotQueue.push({ shot, delay: i * 0.34 });
+
+    if (shot.isPow) {
+      // Classic 3-way glowing POW Super Skill!
+      for (const angOff of [-6, 0, 6]) {
+        this.shotQueue.push({ shot, delay: 0.08, angleOffset: angOff });
+      }
+    } else {
+      const totalShots = shot.isTeleport ? 1 : 1 + shot.extraShots;
+      for (let i = 0; i < totalShots; i++) {
+        this.shotQueue.push({ shot, delay: i * 0.34 });
+      }
+    }
+    // Companion Pet fires a cute bonus orb!
+    if (shot.petBonus && !shot.isTeleport) {
+      this.shotQueue.push({ shot, delay: 0.55, isPetOrb: true });
     }
     this.syncHudDom();
   }
 
-  private spawnProjectileFromShot(shot: ShotCommand) {
-    const { vx, vy } = launchVelocity(shot.angle, shot.power, shot.facing);
+  private spawnProjectileFromShot(shot: ShotCommand, angleOffset = 0, isPetOrb = false) {
+    const { vx, vy } = launchVelocity(shot.angle + angleOffset, shot.power, shot.facing);
     this.projectiles.push({
-      x: shot.x + shot.facing * 16,
-      y: shot.y - 22,
+      x: shot.x + shot.facing * (isPetOrb ? -14 : 16),
+      y: shot.y - (isPetOrb ? 38 : 22),
       vx,
       vy,
       ownerId: shot.playerId,
       weapon: shot.weapon,
-      dmgMultiplier: shot.dmgMultiplier,
+      dmgMultiplier: shot.dmgMultiplier * (1 + shot.forgeLevel * 0.06) * (shot.isPow ? 1.3 : 1),
       isTeleport: shot.isTeleport,
       isSub: false,
+      isPow: shot.isPow,
+      isPetOrb,
       hasSplit: false,
       age: 0,
       trail: [],
@@ -587,7 +675,6 @@ export class ArenaSemutApp {
   private update(dt: number) {
     if (this.screen !== 'game') return;
 
-    // Wind leaves drifting
     for (const l of this.windLeaves) {
       l.x += (this.wind * 26 + 10) * l.speed * dt;
       l.y += 18 * l.speed * dt;
@@ -598,12 +685,10 @@ export class ArenaSemutApp {
 
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
-    // Apply gravity to ants so carving craters makes them fall!
     for (const a of this.ants) {
       if (!a.alive) continue;
       if (a.hurtTimer > 0) a.hurtTimer = Math.max(0, a.hurtTimer - dt);
-      const groundBelow = isSolid(this.mask, a.x, a.y + 1);
-      if (!groundBelow) {
+      if (!isSolid(this.mask, a.x, a.y + 1)) {
         a.y += 220 * dt;
         if (a.y > WORLD_H + 40) {
           a.alive = false;
@@ -614,7 +699,6 @@ export class ArenaSemutApp {
       }
     }
 
-    // Active aim controls
     const active = this.ants[this.activeSeat];
     if (this.phase === 'aim' && active && active.alive) {
       this.turnTimer = Math.max(0, this.turnTimer - dt);
@@ -642,7 +726,6 @@ export class ArenaSemutApp {
           active.angle = Math.max(5, active.angle - 48 * dt);
           moved = true;
         }
-
         if (this.charging) {
           this.chargePower += 68 * this.chargeDir * dt;
           if (this.chargePower >= 100) {
@@ -653,7 +736,6 @@ export class ArenaSemutApp {
             this.chargeDir = 1;
           }
         }
-
         this.moveBroadcastAccum += dt;
         if (moved && this.isOnline && this.moveBroadcastAccum > 0.08) {
           this.moveBroadcastAccum = 0;
@@ -677,9 +759,11 @@ export class ArenaSemutApp {
             const plan = computeBotShot(active, target, this.mask, this.wind);
             active.facing = plan.facing;
             active.angle = plan.angle;
-            active.weapon = plan.weapon;
+            active.weapon = active.isBoss ? 'mortar' : plan.weapon;
             if (plan.usePlus1) this.applyItemLocal(active, 'plus1', false);
             if (plan.useDmg50) this.applyItemLocal(active, 'dmg50', false);
+            const usePow = active.isBoss && active.rage >= 100;
+            if (usePow) active.rage = 0;
             this.executeShotLocal({
               playerId: active.id,
               x: active.x,
@@ -688,9 +772,12 @@ export class ArenaSemutApp {
               angle: plan.angle,
               power: plan.power,
               weapon: active.weapon,
-              extraShots: active.pendingShots,
-              dmgMultiplier: active.dmgMultiplier,
+              extraShots: active.isBoss ? 1 : active.pendingShots,
+              dmgMultiplier: active.isBoss ? 0.72 : active.dmgMultiplier,
               isTeleport: false,
+              isPow: usePow,
+              forgeLevel: active.forgeLevel,
+              petBonus: active.pet !== 'none',
             });
           } else {
             this.endTurn();
@@ -699,16 +786,14 @@ export class ArenaSemutApp {
       }
     }
 
-    // Firing queue
     if (this.phase === 'firing') {
       for (const item of this.shotQueue) item.delay -= dt;
       while (this.shotQueue.length > 0 && this.shotQueue[0].delay <= 0) {
         const next = this.shotQueue.shift()!;
-        this.spawnProjectileFromShot(next.shot);
+        this.spawnProjectileFromShot(next.shot, next.angleOffset ?? 0, Boolean(next.isPetOrb));
       }
     }
 
-    // Update projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.age += dt;
@@ -717,19 +802,12 @@ export class ArenaSemutApp {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.trail.push({ x: p.x, y: p.y });
-      if (p.trail.length > 18) p.trail.shift();
+      if (p.trail.length > 20) p.trail.shift();
 
-      // Cluster weapon splits right past apex!
-      if (!p.isTeleport && p.weapon === 'cluster' && !p.isSub && !p.hasSplit && p.vy > 20 && p.age > 0.25) {
+      if (!p.isTeleport && !p.isPetOrb && p.weapon === 'cluster' && !p.isSub && !p.hasSplit && p.vy > 20 && p.age > 0.25) {
         p.hasSplit = true;
         for (const offset of [-90, 90]) {
-          this.projectiles.push({
-            ...p,
-            vx: p.vx + offset,
-            vy: p.vy - 40,
-            isSub: true,
-            trail: [],
-          });
+          this.projectiles.push({ ...p, vx: p.vx + offset, vy: p.vy - 40, isSub: true, trail: [] });
         }
       }
 
@@ -738,19 +816,17 @@ export class ArenaSemutApp {
         continue;
       }
 
-      // Hit ant directly (skip owner briefly)
       let hit = false;
       for (const a of this.ants) {
         if (!a.alive) continue;
         if (a.id === p.ownerId && p.age < 0.25) continue;
-        if (Math.hypot(p.x - a.x, p.y - (a.y - 12)) <= ANT_RADIUS + 4) {
+        const hitR = a.isBoss ? ANT_RADIUS + 20 : ANT_RADIUS + 5;
+        if (Math.hypot(p.x - a.x, p.y - (a.y - (a.isBoss ? 24 : 12))) <= hitR) {
           hit = true;
           break;
         }
       }
-      if (!hit && p.age > 0.08 && isSolid(this.mask, p.x, p.y)) {
-        hit = true;
-      }
+      if (!hit && p.age > 0.08 && isSolid(this.mask, p.x, p.y)) hit = true;
 
       if (hit) {
         if (p.isTeleport) {
@@ -759,7 +835,7 @@ export class ArenaSemutApp {
             owner.x = Math.max(30, Math.min(WORLD_W - 30, p.x));
             owner.y = Math.max(30, p.y - 16);
             this.spawnBurst(owner.x, owner.y, '#38bdf8', 16);
-            this.spawnFloat(owner.x, owner.y - 28, '✈️ Mendarat!', '#0ea5e9');
+            this.spawnFloat(owner.x, owner.y - 30, '✈️ Mendarat!', '#0ea5e9');
           }
         } else {
           this.explode(p);
@@ -772,19 +848,13 @@ export class ArenaSemutApp {
       this.phase = 'settling';
       this.settleTimer = 0.85;
     }
-
     if (this.phase === 'settling') {
       this.settleTimer -= dt;
-      if (this.settleTimer <= 0) {
-        if (!this.checkMatchEnd()) {
-          if (!this.isOnline || this.mp.role === 'host') {
-            this.endTurn();
-          }
-        }
+      if (this.settleTimer <= 0 && !this.checkMatchEnd() && (!this.isOnline || this.mp.role === 'host')) {
+        this.endTurn();
       }
     }
 
-    // Update particles & float texts
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.life -= dt;
@@ -803,9 +873,7 @@ export class ArenaSemutApp {
 
   private tryWalk(ant: AntState, dir: 1 | -1, dt: number): boolean {
     if (ant.stamina <= 0) return false;
-    const step = 92 * dt;
-    const nx = Math.max(18, Math.min(WORLD_W - 18, ant.x + dir * step));
-    // Check slope up to 14px
+    const nx = Math.max(18, Math.min(WORLD_W - 18, ant.x + dir * 92 * dt));
     for (let lift = -14; lift <= 12; lift++) {
       const ny = ant.y + lift;
       if (!isSolid(this.mask, nx, ny - 2) && isSolid(this.mask, nx, ny + 1)) {
@@ -820,41 +888,49 @@ export class ArenaSemutApp {
 
   private explode(p: Projectile) {
     const w = WEAPONS[p.weapon];
-    carveCrater(this.mask, p.x, p.y, w.craterRadius);
+    const craterR = p.isPetOrb ? 18 : p.isPow ? w.craterRadius + 14 : w.craterRadius;
+    const blastR = p.isPetOrb ? 48 : p.isPow ? w.blastRadius + 24 : w.blastRadius;
+    carveCrater(this.mask, p.x, p.y, craterR);
 
-    // Erase crater from terrain bitmap + add scorched rim
     const tctx = this.terrainCtx;
     tctx.save();
     tctx.globalCompositeOperation = 'source-atop';
     tctx.fillStyle = 'rgba(40, 20, 10, 0.55)';
     tctx.beginPath();
-    tctx.arc(p.x, p.y, w.craterRadius + 6, 0, Math.PI * 2);
+    tctx.arc(p.x, p.y, craterR + 6, 0, Math.PI * 2);
     tctx.fill();
     tctx.globalCompositeOperation = 'destination-out';
     tctx.beginPath();
-    tctx.arc(p.x, p.y, w.craterRadius, 0, Math.PI * 2);
+    tctx.arc(p.x, p.y, craterR, 0, Math.PI * 2);
     tctx.fill();
     tctx.restore();
 
-    arenaSfx.boom(w.id === 'mortar');
-    this.shakeTimer = 0.28;
-    this.shakeMag = w.id === 'mortar' ? 10 : 6;
-    this.spawnBurst(p.x, p.y, w.color, w.id === 'mortar' ? 28 : 18);
+    arenaSfx.boom(w.id === 'mortar' || p.isPow);
+    this.shakeTimer = p.isPow ? 0.42 : 0.26;
+    this.shakeMag = p.isPow ? 13 : w.id === 'mortar' ? 10 : 6;
+    this.spawnBurst(p.x, p.y, p.isPow ? '#ec4899' : p.isPetOrb ? '#38bdf8' : w.color, p.isPow ? 38 : 18);
 
-    // Apply splash damage
+    const shooter = this.ants.find((x) => x.id === p.ownerId);
     for (const a of this.ants) {
       if (!a.alive) continue;
-      const dist = Math.hypot(a.x - p.x, a.y - 12 - p.y);
-      if (dist <= w.blastRadius) {
-        const falloff = 1 - (dist / w.blastRadius) * 0.58;
-        const dmg = Math.round(w.damage * falloff * p.dmgMultiplier);
+      const dist = Math.hypot(a.x - p.x, a.y - (a.isBoss ? 24 : 12) - p.y);
+      const effBlast = a.isBoss ? blastR + 22 : blastR;
+      if (dist <= effBlast) {
+        const falloff = 1 - (dist / effBlast) * 0.55;
+        const baseDmg = p.isPetOrb
+          ? PETS[shooter?.pet ?? 'ladybug'].bonusDmg
+          : w.damage;
+        const dmg = Math.max(15, Math.round(baseDmg * falloff * p.dmgMultiplier));
         a.hp = Math.max(0, a.hp - dmg);
-        a.hurtTimer = 0.6;
-        this.spawnFloat(a.x, a.y - 38, `-${dmg}`, p.dmgMultiplier > 1 ? '#fde047' : '#ef4444');
+        a.hurtTimer = 0.65;
+        a.rage = Math.min(100, a.rage + 26);
+        if (shooter && shooter.id !== a.id) shooter.rage = Math.min(100, shooter.rage + 22);
+
+        this.spawnFloat(a.x, a.y - (a.isBoss ? 68 : 40), p.isPetOrb ? `Pet -${dmg}` : `-${dmg}`, p.isPow ? '#fde047' : '#ef4444');
         if (a.hp <= 0) {
           a.alive = false;
-          this.spawnBurst(a.x, a.y - 12, '#fde047', 24);
-          this.spawnFloat(a.x, a.y - 58, 'KO! 💥', '#fb7185');
+          this.spawnBurst(a.x, a.y - 16, '#fde047', 30);
+          this.spawnFloat(a.x, a.y - 62, 'KO! 💥', '#fb7185');
           arenaSfx.ko();
         }
       }
@@ -864,10 +940,9 @@ export class ArenaSemutApp {
   private spawnBurst(x: number, y: number, color: string, count: number) {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 70 + Math.random() * 220;
+      const spd = 70 + Math.random() * 240;
       this.particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 60,
         life: 0.35 + Math.random() * 0.45,
@@ -880,7 +955,7 @@ export class ArenaSemutApp {
   }
 
   private spawnFloat(x: number, y: number, text: string, color: string) {
-    this.floatTexts.push({ x, y, vy: -48, text, color, life: 1.25, maxLife: 1.25 });
+    this.floatTexts.push({ x, y, vy: -48, text, color, life: 1.3, maxLife: 1.3 });
   }
 
   private checkMatchEnd(): boolean {
@@ -889,13 +964,30 @@ export class ArenaSemutApp {
     if (!alive0 || !alive1) {
       this.phase = 'ended';
       const winningTeam = alive0 ? 0 : alive1 ? 1 : 'draw';
+      let rewardCoins = 0;
+      let rewardStones = 0;
+      let rewardXp = 0;
+      if (winningTeam === 0 && !this.isOnline) {
+        rewardCoins = this.isBossBattle ? 190 : 110;
+        rewardStones = this.isBossBattle ? 4 : 2;
+        rewardXp = this.isBossBattle ? 90 : 50;
+        addReward(this.profile, rewardCoins, rewardStones, rewardXp, this.isBossBattle);
+      } else if (!this.isOnline) {
+        rewardCoins = 40;
+        rewardStones = 1;
+        rewardXp = 20;
+        this.profile.coins += rewardCoins;
+        this.profile.stones += rewardStones;
+        saveProfile(this.profile);
+      }
       this.matchResult = {
         winningTeam,
-        winnerNames:
-          winningTeam === 'draw'
-            ? []
-            : this.ants.filter((a) => a.team === winningTeam).map((a) => a.name),
+        winnerNames: winningTeam === 'draw' ? [] : this.ants.filter((a) => a.team === winningTeam).map((a) => a.name),
         turns: this.turnNumber,
+        rewardCoins,
+        rewardStones,
+        rewardXp,
+        isBossBattle: this.isBossBattle,
       };
       this.render();
       return true;
@@ -925,15 +1017,10 @@ export class ArenaSemutApp {
     a.pendingShots = 0;
     a.dmgMultiplier = 1;
     a.teleportActive = false;
+    a.powActive = false;
 
     if (this.isOnline && this.mp.role === 'host') {
-      this.mp.send({
-        type: 'TURN_SYNC',
-        activeSeat: this.activeSeat,
-        wind: this.wind,
-        turnNumber: this.turnNumber,
-        ants: this.ants,
-      });
+      this.mp.send({ type: 'TURN_SYNC', activeSeat: this.activeSeat, wind: this.wind, turnNumber: this.turnNumber, ants: this.ants });
     }
     this.syncHudDom();
   }
@@ -946,11 +1033,10 @@ export class ArenaSemutApp {
 
     ctx.save();
     if (this.shakeTimer > 0) {
-      const m = this.shakeMag * (this.shakeTimer / 0.28);
+      const m = this.shakeMag * (this.shakeTimer / 0.35);
       ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
     }
 
-    // Sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
     sky.addColorStop(0, meta.skyTop);
     sky.addColorStop(1, meta.skyBottom);
@@ -960,15 +1046,15 @@ export class ArenaSemutApp {
     // Sun glow
     ctx.fillStyle = 'rgba(255, 252, 220, 0.55)';
     ctx.beginPath();
-    ctx.arc(1020, 110, 68, 0, Math.PI * 2);
+    ctx.arc(1020, 110, 74, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 253, 240, 0.9)';
+    ctx.fillStyle = 'rgba(255, 253, 240, 0.92)';
     ctx.beginPath();
-    ctx.arc(1020, 110, 38, 0, Math.PI * 2);
+    ctx.arc(1020, 110, 40, 0, Math.PI * 2);
     ctx.fill();
 
-    // Soft clouds
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    // Clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
     for (const [cx, cy, r] of [[190, 95, 32], [540, 130, 26], [830, 88, 30]]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -978,47 +1064,53 @@ export class ArenaSemutApp {
     }
 
     // Wind leaves
-    ctx.fillStyle = this.mapId === 'mushroom' ? 'rgba(249,168,212,0.85)' : 'rgba(254,240,138,0.8)';
+    ctx.fillStyle = this.mapId === 'mushroom' ? 'rgba(249,168,212,0.88)' : 'rgba(254,240,138,0.85)';
     for (const l of this.windLeaves) {
       ctx.beginPath();
       ctx.ellipse(l.x, l.y, l.size, l.size * 0.5, this.wind * 0.15, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Destructible terrain layer
     ctx.drawImage(this.terrainCanvas, 0, 0);
 
-    // Aim guide dots for active ant
+    // Aim dotted preview
     const active = this.ants[this.activeSeat];
     if (this.phase === 'aim' && active && active.alive && this.isMyControl()) {
       const rad = (active.angle * Math.PI) / 180;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-      for (let i = 1; i <= 5; i++) {
-        const dist = 26 + i * 16;
-        const gx = active.x + Math.cos(rad) * dist * active.facing;
-        const gy = active.y - 22 - Math.sin(rad) * dist;
+      ctx.fillStyle = active.powActive ? '#fde047' : 'rgba(255,255,255,0.9)';
+      for (let i = 1; i <= 6; i++) {
+        const dist = 28 + i * 16;
         ctx.beginPath();
-        ctx.arc(gx, gy, Math.max(2, 4.8 - i * 0.5), 0, Math.PI * 2);
+        ctx.arc(
+          active.x + Math.cos(rad) * dist * active.facing,
+          active.y - 22 - Math.sin(rad) * dist,
+          Math.max(2, 5 - i * 0.45),
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
       }
     }
 
-    // Draw Ants
     for (const a of this.ants) {
       if (!a.alive) continue;
-      this.drawAnt(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim');
+      if (a.isBoss) this.drawQueenBoss(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim');
+      else this.drawChibiAnt(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim');
     }
 
-    // Draw Projectiles & smoke trails
     for (const p of this.projectiles) {
       for (let i = 0; i < p.trail.length; i++) {
         const t = p.trail[i];
         const alpha = (i + 1) / p.trail.length;
-        ctx.fillStyle = p.isTeleport
-          ? `rgba(125,211,252,${alpha * 0.7})`
-          : `rgba(255,255,255,${alpha * 0.65})`;
+        ctx.fillStyle = p.isPow
+          ? `rgba(253,224,71,${alpha * 0.85})`
+          : p.isPetOrb
+            ? `rgba(56,189,248,${alpha * 0.75})`
+            : p.isTeleport
+              ? `rgba(125,211,252,${alpha * 0.75})`
+              : `rgba(255,255,255,${alpha * 0.7})`;
         ctx.beginPath();
-        ctx.arc(t.x, t.y, 2 + alpha * 5, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, (p.isPow ? 4 : 2) + alpha * (p.isPow ? 7 : 5), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.save();
@@ -1037,21 +1129,19 @@ export class ArenaSemutApp {
         ctx.fill();
         ctx.stroke();
       } else {
-        ctx.fillStyle = WEAPONS[p.weapon].color;
-        ctx.strokeStyle = '#1e1b4b';
-        ctx.lineWidth = 2;
+        ctx.fillStyle = p.isPow ? '#ec4899' : p.isPetOrb ? '#38bdf8' : WEAPONS[p.weapon].color;
+        ctx.strokeStyle = p.isPow ? '#fde047' : '#1e1b4b';
+        ctx.lineWidth = p.isPow ? 3 : 2;
         ctx.beginPath();
-        ctx.arc(0, 0, p.isSub ? 5.5 : 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.isPow ? 11 : p.isPetOrb ? 6 : p.isSub ? 5.5 : 8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Particles
     for (const pt of this.particles) {
-      const a = Math.max(0, pt.life / pt.maxLife);
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
@@ -1059,7 +1149,6 @@ export class ArenaSemutApp {
     }
     ctx.globalAlpha = 1;
 
-    // Floating Damage Texts
     ctx.textAlign = 'center';
     for (const ft of this.floatTexts) {
       ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
@@ -1071,24 +1160,128 @@ export class ArenaSemutApp {
       ctx.fillText(ft.text, ft.x, ft.y);
     }
     ctx.globalAlpha = 1;
-
     ctx.restore();
   }
 
-  private drawAnt(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
+  private drawQueenBoss(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
+    const t = performance.now() / 180;
     ctx.save();
     ctx.translate(a.x, a.y);
 
-    // Active indicator chevron
+    // Flapping giant wings
+    const flap = Math.sin(t * 2) * 0.25;
+    ctx.fillStyle = 'rgba(233, 213, 255, 0.72)';
+    ctx.strokeStyle = '#6b21a8';
+    ctx.lineWidth = 2.5;
+    ctx.save();
+    ctx.translate(0, -38);
+    ctx.rotate(-0.6 + flap);
+    ctx.beginPath();
+    ctx.ellipse(-28, -8, 30, 14, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(0, -38);
+    ctx.rotate(0.6 - flap);
+    ctx.beginPath();
+    ctx.ellipse(28, -8, 30, 14, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Carapace body
+    ctx.fillStyle = a.hurtTimer > 0 ? '#fecdd3' : '#581c87';
+    ctx.strokeStyle = '#1e1b4b';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(0, -28, 36, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing golden crown
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-18, -50);
+    ctx.lineTo(-14, -70);
+    ctx.lineTo(-4, -56);
+    ctx.lineTo(0, -74);
+    ctx.lineTo(6, -56);
+    ctx.lineTo(16, -70);
+    ctx.lineTo(18, -50);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-14, -28, 7, 0, Math.PI * 2);
+    ctx.arc(4, -28, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#be123c';
+    ctx.beginPath();
+    ctx.arc(-16, -28, 3.5, 0, Math.PI * 2);
+    ctx.arc(2, -28, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
     if (isActive) {
-      const bob = Math.sin(performance.now() / 220) * 4;
+      ctx.fillStyle = '#fde047';
+      ctx.font = '800 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⏱ ${Math.ceil(this.turnTimer)}`, 0, -84);
+    }
+    ctx.restore();
+  }
+
+  private drawChibiAnt(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
+    const t = performance.now() / 220;
+    const forgeInfo = getForgeInfo(a.forgeLevel);
+    ctx.save();
+    ctx.translate(a.x, a.y);
+
+    // Weapon aura glow from Forge (+3/+6/+9/+12!)
+    if (a.forgeLevel >= 3) {
+      ctx.save();
+      ctx.strokeStyle = forgeInfo.auraColor;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.45 + Math.sin(t * 2) * 0.2;
+      ctx.beginPath();
+      ctx.arc(0, -20, 26 + Math.sin(t * 3) * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Companion Pet floating beside ant!
+    if (a.pet !== 'none') {
+      const petBob = Math.sin(t * 1.8) * 5;
+      const px = -a.facing * 26;
+      const py = -38 + petBob;
+      ctx.fillStyle = PETS[a.pet].color;
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(px, py, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px + a.facing * 2, py - 2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Active turn indicator + countdown
+    if (isActive) {
+      const bob = Math.sin(t) * 4;
       ctx.fillStyle = '#fde047';
       ctx.strokeStyle = '#78350f';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -56 + bob);
-      ctx.lineTo(-8, -68 + bob);
-      ctx.lineTo(8, -68 + bob);
+      ctx.moveTo(0, -58 + bob);
+      ctx.lineTo(-8, -70 + bob);
+      ctx.lineTo(8, -70 + bob);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -1100,70 +1293,141 @@ export class ArenaSemutApp {
     const rad = (a.angle * Math.PI) / 180;
     ctx.rotate(a.facing === 1 ? -rad : Math.PI + rad);
     ctx.fillStyle = '#334155';
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.fillRect(0, -5, 24, 10);
-    ctx.strokeRect(0, -5, 24, 10);
-    ctx.fillStyle = WEAPONS[a.weapon].color;
-    ctx.fillRect(19, -6, 6, 12);
+    ctx.strokeStyle = a.powActive ? '#fde047' : '#0f172a';
+    ctx.lineWidth = a.powActive ? 3 : 2;
+    ctx.fillRect(0, -5.5, 25, 11);
+    ctx.strokeRect(0, -5.5, 25, 11);
+    ctx.fillStyle = a.powActive ? '#ec4899' : WEAPONS[a.weapon].color;
+    ctx.fillRect(19, -6.5, 7, 13);
     ctx.restore();
 
-    // Cute ant body
+    ctx.save();
     ctx.scale(a.facing, 1);
+
+    // Wings!
+    if (a.wing !== 'none') {
+      const flap = Math.sin(t * 2.5) * 0.25;
+      ctx.save();
+      ctx.translate(-8, -18);
+      ctx.rotate(-0.5 + flap);
+      ctx.fillStyle = WINGS[a.wing].color;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(-10, -4, 12, 6, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Fluttering Scarf
+    const scarfWave = Math.sin(t * 2 + this.wind) * 3;
+    ctx.strokeStyle = a.team === 0 ? '#fde047' : '#7dd3fc';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, -13);
+    ctx.quadraticCurveTo(-14, -12 + scarfWave, -22, -7 + scarfWave);
+    ctx.stroke();
+
     // Legs
     ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 2.5;
-    for (const lx of [-8, 0, 8]) {
+    ctx.lineWidth = 2.6;
+    for (const lx of [-7, 0, 7]) {
       ctx.beginPath();
       ctx.moveTo(lx, -8);
       ctx.lineTo(lx - 2, 0);
       ctx.stroke();
     }
-    // Abdomen & Thorax
-    ctx.fillStyle = a.color;
+
+    // Cute Chibi Body & Head
+    ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color;
+    ctx.strokeStyle = '#1e1b4b';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.ellipse(-9, -12, 8.5, 7, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(3, -19, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Waving Antennae
     ctx.strokeStyle = '#1e1b4b';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(-9, -12, 8, 7, -0.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(4, -30);
+    ctx.quadraticCurveTo(8, -39, 13, -37 + Math.sin(t) * 2);
     ctx.stroke();
-    // Head
-    ctx.beginPath();
-    ctx.arc(3, -18, 10.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Helmet
-    ctx.fillStyle = a.hatColor;
-    ctx.beginPath();
-    ctx.arc(3, -21, 10, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Eye
+
+    // Customizable Hat
+    if (a.hat === 'explorer') {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(3, -22, 11.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (a.hat === 'crown') {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-7, -28);
+      ctx.lineTo(-6, -39);
+      ctx.lineTo(1, -32);
+      ctx.lineTo(4, -41);
+      ctx.lineTo(9, -32);
+      ctx.lineTo(13, -38);
+      ctx.lineTo(13, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (a.hat === 'wizard') {
+      ctx.fillStyle = '#6d28d9';
+      ctx.beginPath();
+      ctx.moveTo(-10, -27);
+      ctx.lineTo(16, -27);
+      ctx.lineTo(4, -47);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#e11d48';
+      ctx.fillRect(-9, -27, 24, 5.5);
+    }
+
+    // Expressive Glossy Eye
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(7, -18, 3.6, 0, Math.PI * 2);
+    ctx.arc(8, -19, 4.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(8, -18, 1.8, 0, Math.PI * 2);
+    ctx.arc(9.2, -19, 2.2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(8.5, -20.2, 1, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
 
     // HP Bar & Name
-    const bw = 48;
+    const bw = 50;
     const ratio = Math.max(0, a.hp / a.maxHp);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.fillRect(a.x - bw / 2, a.y - 46, bw, 7);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(a.x - bw / 2, a.y - 49, bw, 7);
     ctx.fillStyle = a.team === 0 ? '#ef4444' : '#0ea5e9';
-    ctx.fillRect(a.x - bw / 2 + 1, a.y - 45, (bw - 2) * ratio, 5);
+    ctx.fillRect(a.x - bw / 2 + 1, a.y - 48, (bw - 2) * ratio, 5);
     ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
     ctx.lineWidth = 3;
-    ctx.strokeText(a.name, a.x, a.y - 50);
+    const label = a.forgeLevel > 0 ? `${a.name} +${a.forgeLevel}` : a.name;
+    ctx.strokeText(label, a.x, a.y - 53);
     ctx.fillStyle = '#1e1b4b';
-    ctx.fillText(a.name, a.x, a.y - 50);
+    ctx.fillText(label, a.x, a.y - 53);
+    ctx.restore();
   }
 
   // ==================== DOM RENDER ====================
@@ -1178,31 +1442,28 @@ export class ArenaSemutApp {
         <div class="lobby-hero">
           <div class="hero-badge">Artillery Klasik · Nostalgia 2D</div>
           <h1 class="hero-title">ARENA SEMUT</h1>
-          <div class="hero-subtitle">Terinspirasi Perjuangan Semut</div>
-          <img src="/art/cover_arena_semut.svg" alt="Arena Semut" id="as-lobby-cover" style="width:min(400px,90vw);border-radius:16px;border:3px solid #fff;box-shadow:0 12px 30px rgba(30,41,82,0.24);margin-top:8px" />
+          <div class="hero-subtitle">Dungeon Boss · Tempa Senjata · PvP Online</div>
+          <img src="/art/cover_arena_semut.svg" alt="Arena Semut" style="width:min(390px,90vw);border-radius:16px;border:3px solid #fff;box-shadow:0 12px 30px rgba(30,41,82,0.24);margin-top:8px" />
         </div>
 
-        <div class="lobby-card">
-          <div class="lobby-tabs">
-            <button class="lobby-tab ${this.tab === 'local' ? 'active' : ''}" data-as="tab" data-tab="local">🎮 Lokal + Bot AI</button>
-            <button class="lobby-tab ${this.tab === 'host' ? 'active' : ''}" data-as="tab" data-tab="host">🔒 Buat Room (1v1)</button>
-            <button class="lobby-tab ${this.tab === 'join' ? 'active' : ''}" data-as="tab" data-tab="join">🔒 Gabung Room</button>
+        <div class="lobby-card" style="max-width:740px">
+          <div class="lobby-tabs" style="grid-template-columns:repeat(4,1fr)">
+            <button class="lobby-tab ${this.tab === 'local' ? 'active' : ''}" data-as="tab" data-tab="local">🎮 Main / Boss</button>
+            <button class="lobby-tab ${this.tab === 'forge' ? 'active' : ''}" data-as="tab" data-tab="forge">⚒️ Tempa & Kostum</button>
+            <button class="lobby-tab ${this.tab === 'host' ? 'active' : ''}" data-as="tab" data-tab="host">🔒 Buat Room</button>
+            <button class="lobby-tab ${this.tab === 'join' ? 'active' : ''}" data-as="tab" data-tab="join">🔒 Gabung</button>
           </div>
           <div class="lobby-body">
-            <div class="as-map-grid">
-              ${(Object.keys(MAPS) as MapId[])
-                .map((id) => {
-                  const m = MAPS[id];
-                  return `<button class="as-map-card ${this.selectedMap === id ? 'active' : ''}" data-as="map" data-map="${id}">
-                    <div class="as-map-name">${m.name}</div>
-                    <div class="as-map-desc">${m.desc}</div>
-                  </button>`;
-                })
-                .join('')}
+            <div class="as-profile-strip">
+              <span>Lv.${this.profile.level} · XP ${this.profile.xp}/${xpNeededForLevel(this.profile.level)}</span>
+              <span>🪙 ${this.profile.coins} Koin · 💎 ${this.profile.stones} Batu · ⚒️ +${this.profile.forgeLevel}</span>
+              <span>🏆 ${this.profile.wins} Menang (${this.profile.bossWins} Boss)</span>
             </div>
 
-            ${this.tab === 'local' ? this.renderLocalTab() : this.renderOnlineTab()}
-            ${this.netMsg && this.tab !== 'local' ? `<div class="status-banner ${this.netErr ? 'error' : ''}">${escapeHtml(this.netMsg)}</div>` : ''}
+            ${this.tab === 'local' ? this.renderLocalTab() : ''}
+            ${this.tab === 'forge' ? this.renderForgeTab() : ''}
+            ${this.tab === 'host' || this.tab === 'join' ? this.renderOnlineTab() : ''}
+            ${this.netMsg && (this.tab === 'host' || this.tab === 'join') ? `<div class="status-banner ${this.netErr ? 'error' : ''}">${escapeHtml(this.netMsg)}</div>` : ''}
           </div>
         </div>
 
@@ -1215,9 +1476,21 @@ export class ArenaSemutApp {
 
   private renderLocalTab(): string {
     return `
+      <div class="as-map-grid">
+        ${(Object.keys(MAPS) as MapId[])
+          .map((id) => {
+            const m = MAPS[id];
+            return `<button class="as-map-card ${this.selectedMap === id ? 'active' : ''}" data-as="map" data-map="${id}">
+              <div class="as-map-name">${m.name}</div>
+              <div class="as-map-desc">${m.desc}</div>
+            </button>`;
+          })
+          .join('')}
+      </div>
       <div class="form-grid">
         <label class="field-label">Mode Bermain
           <select class="field-select" id="as-local-mode">
+            <option value="boss-pve" ${this.localMode === 'boss-pve' ? 'selected' : ''}>👑 Dungeon Boss: Lawan Ratu Kumbang (Hadiah Besar!)</option>
             <option value="1v1-bot" ${this.localMode === '1v1-bot' ? 'selected' : ''}>Duel 1v1 vs Bot AI</option>
             <option value="1v1-local" ${this.localMode === '1v1-local' ? 'selected' : ''}>Duel 1v1 Lokal (2 Pemain 1 Layar)</option>
             <option value="2v2-bot" ${this.localMode === '2v2-bot' ? 'selected' : ''}>Seru 2v2 Bersama Bot Kawan</option>
@@ -1225,7 +1498,7 @@ export class ArenaSemutApp {
         </label>
         ${
           this.localMode !== '1v1-local'
-            ? `<label class="field-label">Tingkat Bot AI
+            ? `<label class="field-label">Tingkat Kesulitan
                 <select class="field-select" id="as-bot-diff">
                   <option value="easy" ${this.botDiff === 'easy' ? 'selected' : ''}>Mudah</option>
                   <option value="normal" ${this.botDiff === 'normal' ? 'selected' : ''}>Normal</option>
@@ -1237,6 +1510,52 @@ export class ArenaSemutApp {
         <div style="display:flex;justify-content:flex-end;margin-top:4px">
           <button class="btn-gold" data-as="start-local">Mulai Pertempuran ▶</button>
         </div>
+      </div>
+    `;
+  }
+
+  private renderForgeTab(): string {
+    const info = getForgeInfo(this.profile.forgeLevel);
+    return `
+      <div class="as-forge-box">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#92400e;text-transform:uppercase">Ruang Tempa Senjata</div>
+          <div class="as-forge-level">+${this.profile.forgeLevel} <small style="font-size:13px;color:#64748b">(${info.auraLabel})</small></div>
+          <div style="font-size:12px;font-weight:700;color:#78350f;margin-top:3px">
+            Bonus ATK: <b>+${this.profile.forgeLevel * 6}%</b> · Peluang Sukses: <b>${Math.round(info.successRate * 100)}%</b>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+          <span style="font-size:11.5px;font-weight:800;color:#78350f">Biaya: 💎 ${info.stoneCost} Batu · 🪙 ${info.coinCost} Koin</span>
+          <button class="btn-gold" data-as="do-forge" ${this.profile.forgeLevel >= 12 ? 'disabled' : ''}>
+            ${this.profile.forgeLevel >= 12 ? 'Maksimal +12!' : `Tempa ke +${this.profile.forgeLevel + 1} ⚒️`}
+          </button>
+        </div>
+      </div>
+      ${this.forgeMsg ? `<div class="status-banner ${this.forgeOk ? '' : 'error'}" style="margin:0 0 12px">${escapeHtml(this.forgeMsg)}</div>` : ''}
+
+      <div class="as-custom-grid">
+        <label class="field-label">Helm / Topi
+          <select class="field-select" id="as-hat-sel">
+            ${(Object.keys(HATS) as HatId[])
+              .map((id) => `<option value="${id}" ${this.profile.hat === id ? 'selected' : ''}>${HATS[id].icon} ${HATS[id].name}</option>`)
+              .join('')}
+          </select>
+        </label>
+        <label class="field-label">Sayap
+          <select class="field-select" id="as-wing-sel">
+            ${(Object.keys(WINGS) as WingId[])
+              .map((id) => `<option value="${id}" ${this.profile.wing === id ? 'selected' : ''}>${WINGS[id].icon} ${WINGS[id].name}</option>`)
+              .join('')}
+          </select>
+        </label>
+        <label class="field-label">Pet Pendamping
+          <select class="field-select" id="as-pet-sel">
+            ${(Object.keys(PETS) as PetId[])
+              .map((id) => `<option value="${id}" ${this.profile.pet === id ? 'selected' : ''}>${PETS[id].icon} ${PETS[id].name}</option>`)
+              .join('')}
+          </select>
+        </label>
       </div>
     `;
   }
@@ -1305,6 +1624,7 @@ export class ArenaSemutApp {
 
   private renderGame(): string {
     const active = this.ants[this.activeSeat];
+    const boss = this.ants.find((a) => a.isBoss);
     return `
       <div class="as-shell">
         <header class="as-hud">
@@ -1324,11 +1644,25 @@ export class ArenaSemutApp {
         <div class="as-stage">
           <canvas class="as-canvas" id="as-canvas" width="${WORLD_W}" height="${WORLD_H}"></canvas>
           <div class="as-stage-banner" id="as-banner-el">Giliran: ${active ? escapeHtml(active.name) : ''}</div>
+          ${
+            boss && boss.alive
+              ? `<div class="as-boss-bar" id="as-boss-bar">
+                  <span>👑 Ratu Kumbang</span>
+                  <div class="as-boss-track"><div class="as-boss-fill" id="as-boss-fill" style="width:${(boss.hp / boss.maxHp) * 100}%"></div></div>
+                  <span id="as-boss-hp">${boss.hp}/${boss.maxHp}</span>
+                </div>`
+              : ''
+          }
         </div>
 
         <section class="as-console">
           <div class="as-angle-box">
-            <span style="font-size:10px;font-weight:800;color:#64748b">SUDUT</span>
+            <svg class="as-dial-svg" viewBox="0 0 100 54" aria-hidden="true">
+              <path d="M10,48 A40,40 0 0 1 90,48" fill="#fef9c3" stroke="#d97706" stroke-width="3"/>
+              <path d="M18,48 A32,32 0 0 1 82,48" fill="none" stroke="rgba(180,83,9,0.25)" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <line id="as-dial-needle" x1="50" y1="48" x2="78" y2="20" stroke="#dc2626" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="50" cy="48" r="5" fill="#78350f"/>
+            </svg>
             <div class="as-angle-val" id="as-angle-el">45°</div>
             <div class="as-angle-btns">
               <button class="btn-secondary btn-sm" data-as="ang-down">−</button>
@@ -1350,9 +1684,17 @@ export class ArenaSemutApp {
               ${(Object.keys(ITEMS) as ItemId[])
                 .map((iid) => {
                   const it = ITEMS[iid];
-                  return `<button class="as-item-btn" data-as="item" data-iid="${iid}">${it.icon} ${it.shortLabel} <small>${it.energyCost}E</small></button>`;
+                  return `<button class="as-item-btn" data-as="item" data-iid="${iid}">
+                    <span class="as-item-key">${it.hotkey}</span>
+                    <span class="as-item-icon">${it.icon}</span>
+                    <span>${it.shortLabel}</span>
+                  </button>`;
                 })
                 .join('')}
+              <button class="as-pow-btn" id="as-pow-btn" data-as="pow" title="Tekan P saat Amarah 100%!">
+                <span>⚡ POW</span>
+                <small id="as-pow-pct">0%</small>
+              </button>
             </div>
 
             <div class="as-power-wrap">
@@ -1373,7 +1715,7 @@ export class ArenaSemutApp {
           </div>
         </section>
 
-        <div class="as-hint-row">Keyboard: <b>A/D</b> atau <b>◀/▶</b> jalan · <b>W/S</b> atau <b>▲/▼</b> sudut · <b>1/2/3</b> senjata · tahan <b>SPASI</b> untuk atur tenaga!</div>
+        <div class="as-hint-row"><b>A/D</b> jalan · <b>W/S</b> sudut · <b>Q/E</b> senjata · <b>1–5</b> item · <b>P</b> POW Super · tahan <b>SPASI</b> tembak!</div>
 
         ${
           this.matchResult
@@ -1381,7 +1723,12 @@ export class ArenaSemutApp {
                 <div class="modal-card" style="text-align:center">
                   <div style="font-size:44px">🏆</div>
                   <h2>${this.matchResult.winningTeam === 'draw' ? 'Seri!' : `${escapeHtml(this.matchResult.winnerNames.join(' & '))} Menang!`}</h2>
-                  <p class="modal-sub">Pertempuran selesai dalam ${this.matchResult.turns} giliran.</p>
+                  <p class="modal-sub">Selesai dalam ${this.matchResult.turns} giliran.</p>
+                  ${
+                    this.matchResult.rewardCoins
+                      ? `<div class="status-banner" style="margin-bottom:12px">🎁 Hadiah: <b>+${this.matchResult.rewardCoins} Koin</b> · <b>+${this.matchResult.rewardStones} Batu Tempa</b> · <b>+${this.matchResult.rewardXp} XP</b></div>`
+                      : ''
+                  }
                   <div class="modal-actions" style="justify-content:center">
                     <button class="btn-secondary" data-as="leave-game">Kembali ke Lobi</button>
                     <button class="btn-gold" data-as="rematch">🔄 Main Lagi</button>
@@ -1419,6 +1766,22 @@ export class ArenaSemutApp {
     }
     const angleEl = this.root.querySelector('#as-angle-el');
     if (angleEl) angleEl.textContent = `${Math.round(active.angle)}°`;
+    const needle = this.root.querySelector<SVGLineElement>('#as-dial-needle');
+    if (needle) {
+      const rad = (active.angle * Math.PI) / 180;
+      const x2 = 50 + Math.cos(rad) * 34 * active.facing;
+      const y2 = 48 - Math.sin(rad) * 34;
+      needle.setAttribute('x2', x2.toFixed(1));
+      needle.setAttribute('y2', y2.toFixed(1));
+    }
+
+    const boss = this.ants.find((a) => a.isBoss);
+    const bossFill = this.root.querySelector<HTMLElement>('#as-boss-fill');
+    const bossHp = this.root.querySelector('#as-boss-hp');
+    if (boss && bossFill && bossHp) {
+      bossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      bossHp.textContent = `${boss.hp}/${boss.maxHp}`;
+    }
 
     const fill = this.root.querySelector<HTMLElement>('#as-power-fill');
     if (fill) fill.style.width = `${this.charging ? this.chargePower : 0}%`;
@@ -1441,7 +1804,7 @@ export class ArenaSemutApp {
     }
     const meters = this.root.querySelector('#as-meters-el');
     if (meters) {
-      meters.textContent = `HP: ${active.hp}/${active.maxHp} · Stamina: ${Math.round(active.stamina)} · Energi: ${active.energy}`;
+      meters.textContent = `HP: ${active.hp}/${active.maxHp} · Stamina: ${Math.round(active.stamina)} · Energi: ${active.energy} · Tempa: +${active.forgeLevel}`;
     }
 
     const can = this.isMyControl();
@@ -1456,6 +1819,14 @@ export class ArenaSemutApp {
       b.classList.toggle('active', used);
       b.disabled = !can || used || active.energy < def.energyCost || (id === 'heal' && active.healCharges <= 0);
     });
+    const powBtn = this.root.querySelector<HTMLButtonElement>('#as-pow-btn');
+    const powPct = this.root.querySelector('#as-pow-pct');
+    if (powBtn && powPct) {
+      powPct.textContent = `${Math.round(active.rage)}%`;
+      powBtn.classList.toggle('ready', active.rage >= 100 && !active.powActive);
+      powBtn.classList.toggle('active', active.powActive);
+      powBtn.disabled = !can || active.rage < 100;
+    }
     const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
     if (fBtn) {
       fBtn.disabled = !can && !this.charging;
@@ -1470,7 +1841,6 @@ export class ArenaSemutApp {
   }
 
   private bindEvents() {
-    // Fix accidental template remnant inside renderLobby (clean fallback cover)
     const modeSel = this.root.querySelector<HTMLSelectElement>('#as-local-mode');
     modeSel?.addEventListener('change', () => {
       this.localMode = modeSel.value as typeof this.localMode;
@@ -1479,6 +1849,21 @@ export class ArenaSemutApp {
     const diffSel = this.root.querySelector<HTMLSelectElement>('#as-bot-diff');
     diffSel?.addEventListener('change', () => {
       this.botDiff = diffSel.value as BotDifficulty;
+    });
+    const hatSel = this.root.querySelector<HTMLSelectElement>('#as-hat-sel');
+    hatSel?.addEventListener('change', () => {
+      this.profile.hat = hatSel.value as HatId;
+      saveProfile(this.profile);
+    });
+    const wingSel = this.root.querySelector<HTMLSelectElement>('#as-wing-sel');
+    wingSel?.addEventListener('change', () => {
+      this.profile.wing = wingSel.value as WingId;
+      saveProfile(this.profile);
+    });
+    const petSel = this.root.querySelector<HTMLSelectElement>('#as-pet-sel');
+    petSel?.addEventListener('change', () => {
+      this.profile.pet = petSel.value as PetId;
+      saveProfile(this.profile);
     });
     const jc = this.root.querySelector<HTMLInputElement>('#as-join-code');
     jc?.addEventListener('input', () => (this.joinCode = jc.value.toUpperCase()));
@@ -1490,12 +1875,20 @@ export class ArenaSemutApp {
         e.stopPropagation();
         switch (act) {
           case 'hub': this.onBackToHub(); return;
-          case 'tab': this.tab = el.dataset.tab as 'local' | 'host' | 'join'; this.render(); return;
+          case 'tab': this.tab = el.dataset.tab as typeof this.tab; this.forgeMsg = ''; this.render(); return;
           case 'map':
             this.selectedMap = el.dataset.map as MapId;
             if (this.isOnline && this.mp.role === 'host') this.syncOnlineLobby();
             this.render();
             return;
+          case 'do-forge': {
+            const res = attemptForge(this.profile);
+            this.forgeMsg = res.message;
+            this.forgeOk = Boolean(res.ok && res.succeeded);
+            if (this.forgeOk) arenaSfx.powerup();
+            this.render();
+            return;
+          }
           case 'mute': setArenaMuted(!isArenaMuted()); this.render(); return;
           case 'start-local': this.startLocalMatch(); return;
           case 'rematch': this.startLocalMatch(); return;
@@ -1534,6 +1927,7 @@ export class ArenaSemutApp {
                 hatColor: i === 0 ? '#fde047' : '#a7f3d0',
               }));
               this.isOnline = true;
+              this.isBossBattle = false;
               this.mp.send({ type: 'START_MATCH', mapId: this.selectedMap, seed, ants });
               this.initMatch(this.selectedMap, seed, ants);
             }
@@ -1548,6 +1942,7 @@ export class ArenaSemutApp {
             return;
           case 'weapon': this.selectWeapon(el.dataset.wid as WeaponId); return;
           case 'item': this.useItem(el.dataset.iid as ItemId); return;
+          case 'pow': this.togglePow(); return;
           case 'ang-up': {
             const a = this.ants[this.activeSeat];
             if (a && this.isMyControl()) {
@@ -1568,7 +1963,6 @@ export class ArenaSemutApp {
       });
     });
 
-    // Touch/mouse hold for Fire & Walk
     const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
     if (fBtn) {
       fBtn.addEventListener('pointerdown', (e) => {

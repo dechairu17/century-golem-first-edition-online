@@ -123,17 +123,24 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-width: 96px;
-  background: #ffffff;
-  border: 2px solid #fbbf24;
-  border-radius: 14px;
-  padding: 7px 10px;
+  gap: 3px;
+  min-width: 112px;
+  background: linear-gradient(180deg, #ffffff 0%, #fef3c7 100%);
+  border: 2.5px solid #d97706;
+  border-radius: 16px;
+  padding: 6px 8px;
+  box-shadow: inset 0 2px 6px rgba(180, 83, 9, 0.14);
+}
+
+.as-dial-svg {
+  width: 92px;
+  height: 52px;
+  display: block;
 }
 
 .as-angle-val {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 24px;
+  font-size: 19px;
   font-weight: 800;
   color: #b45309;
   line-height: 1;
@@ -142,6 +149,163 @@
 .as-angle-btns {
   display: flex;
   gap: 4px;
+}
+
+/* Numbered Classic Item Hotbar */
+.as-item-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  height: 48px;
+  padding: 3px 5px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  border: 2px solid #94a3b8;
+  color: #1e293b;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #cbd5e1;
+}
+
+.as-item-key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #64748b;
+}
+
+.as-item-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.as-item-btn.active {
+  background: linear-gradient(180deg, #fce7f3 0%, #fbcfe8 100%);
+  border-color: #ec4899;
+  color: #9d174d;
+  box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.35), 0 3px 0 #be185d;
+}
+
+.as-pow-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  height: 48px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #334155;
+  color: #cbd5e1;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  border: 2px solid #475569;
+}
+
+.as-pow-btn.ready {
+  background: linear-gradient(135deg, #fde047 0%, #f97316 55%, #ec4899 100%);
+  color: #ffffff;
+  border-color: #fffbeb;
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.72);
+  animation: pulseFinal 1.05s infinite ease-in-out;
+}
+
+.as-pow-btn.active {
+  background: linear-gradient(135deg, #ec4899 0%, #ef4444 100%);
+  color: #fef08a;
+  border-color: #fde047;
+  box-shadow: 0 0 24px rgba(236, 72, 153, 0.85);
+}
+
+/* Boss HP Bar Overlay */
+.as-boss-bar {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 84%);
+  background: rgba(30, 10, 45, 0.86);
+  border: 2px solid #fde047;
+  border-radius: 999px;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fef9c3;
+  font-size: 11.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.as-boss-track {
+  flex: 1;
+  height: 11px;
+  border-radius: 999px;
+  background: #0f172a;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.as-boss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #9333ea 0%, #ec4899 55%, #f97316 100%);
+  transition: width 0.25s ease;
+}
+
+/* Forge & Customization Lobby Panel */
+.as-profile-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #fffbeb, #f3e8ff);
+  border: 1.5px solid #fbbf24;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4c1d95;
+}
+
+.as-forge-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff7ed 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.as-forge-level {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 26px;
+  font-weight: 800;
+  color: #b45309;
+  line-height: 1;
+}
+
+.as-custom-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .as-custom-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .as-ctrl-mid {

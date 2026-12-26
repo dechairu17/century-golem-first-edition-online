@@ -26,7 +26,7 @@ function ensureAmbientMotes() {
 }
 
 let activeGame: GameMountHandle | null = null;
-let activeView: 'hub' | 'century-golem' | 'patchwork' = 'hub';
+let activeView: 'hub' | 'century-golem' | 'patchwork' | 'mahjong' = 'hub';
 let hub: HubView | null = null;
 
 const auth = new AuthService((snap) => {
@@ -53,6 +53,8 @@ function showHub(updateHash = true) {
         openCenturyGolem(tab ?? 'local');
       } else if (gameId === 'patchwork') {
         openPatchwork(tab ?? 'local');
+      } else if (gameId === 'mahjong') {
+        openMahjong(tab ?? 'local');
       }
     });
   }
@@ -121,6 +123,36 @@ async function openPatchwork(initialTab: 'local' | 'host' | 'join' = 'local') {
   });
 }
 
+async function openMahjong(initialTab: 'local' | 'host' | 'join' = 'local') {
+  if (activeGame) {
+    activeGame.unmount();
+    activeGame = null;
+  }
+  activeView = 'mahjong';
+  document.title = 'Mahjong 4 Pemain — Boardgame Digital by dechairu';
+  root!.innerHTML = `<div class="hub-loading">Memuat Mahjong 4 Pemain...</div>`;
+
+  const nextHash =
+    initialTab === 'host'
+      ? '#/play/mahjong/online/host'
+      : initialTab === 'join'
+        ? '#/play/mahjong/online/join'
+        : '#/play/mahjong';
+  if (window.location.hash !== nextHash) {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+  }
+
+  const mod = await import('./games/mahjong');
+  activeGame = mod.mountMahjong(root!, {
+    auth,
+    initialTab,
+    onBackToHub: () => {
+      history.replaceState(null, '', window.location.pathname);
+      showHub(true);
+    },
+  });
+}
+
 function routeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash;
@@ -128,6 +160,18 @@ function routeFromUrl() {
   // Backwards compatibility for shared invite links (?room=XXXXX) & legacy auth/online hashes
   if (params.get('room')) {
     openCenturyGolem('join');
+    return;
+  }
+  if (hash === '#/play/mahjong/online/host') {
+    openMahjong('host');
+    return;
+  }
+  if (hash === '#/play/mahjong/online/join') {
+    openMahjong('join');
+    return;
+  }
+  if (hash === '#/play/mahjong') {
+    openMahjong('local');
     return;
   }
   if (hash === '#/play/patchwork/online/host') {

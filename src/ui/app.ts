@@ -25,6 +25,7 @@ import {
 } from '../game/engine';
 import { chooseBotAction, pickCheapestPayments, pickExcessDiscard } from '../game/ai';
 import { isMuted, loadMutedPref, setMuted, sfx } from '../game/sound';
+import { AuthService, getDisplayNameFromUser, isProtectedTab } from '../auth/auth';
 import { MultiplayerClient, getTransportLabel, isSupabaseConfigured, normalizeRoomCode } from '../net/multiplayer';
 import {
   AVATAR_COLORS,
@@ -38,6 +39,7 @@ import {
 
 type ScreenMode = 'lobby' | 'game';
 type LobbyTab = 'local' | 'host' | 'join';
+type AuthFormMode = 'login' | 'signup' | 'forgot';
 type SpeedMode = 'slow' | 'normal' | 'fast';
 type ModalState =
   | null
@@ -125,6 +127,21 @@ export class App {
   private joinCodeInput = '';
   private isOnlineGame = false;
 
+  // Supabase Auth & protected route state
+  private auth: AuthService;
+  private authLoading = true;
+  private authRecovery = false;
+  private authUserEmail = '';
+  private authUserId: string | null = null;
+  private authFormMode: AuthFormMode = 'login';
+  private authEmailInput = '';
+  private authPasswordInput = '';
+  private authNameInput = '';
+  private authNewPasswordInput = '';
+  private authMessage = '';
+  private authMessageIsError = false;
+  private authSubmitting = false;
+
   // Game state
   private state: GameState | null = null;
   private prevActivePlayerId: string | null = null;
@@ -135,13 +152,46 @@ export class App {
     loadMutedPref();
     this.localSeats[0].name = this.myName;
 
-    // Check URL invite param ?room=XXXXX
+    // Check URL invite param ?room=XXXXX or protected hash route
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     if (roomParam) {
       this.joinCodeInput = normalizeRoomCode(roomParam);
       this.lobbyTab = 'join';
+    } else {
+      const h = window.location.hash;
+      if (h === '#online/host') this.lobbyTab = 'host';
+      else if (h === '#online/join') this.lobbyTab = 'join';
     }
+
+    this.auth = new AuthService((snap) => {
+      this.authLoading = snap.loading;
+      this.authRecovery = snap.isRecovery;
+      if (snap.user) {
+        this.authUserId = snap.user.id;
+        this.authUserEmail = snap.user.email ?? '';
+        this.myPlayerId = snap.user.id;
+        const displayName = getDisplayNameFromUser(snap.user);
+        if (displayName && (!this.myName || this.myName === 'Pemain 1' || this.myName === 'Host')) {
+          this.myName = displayName;
+          savePlayerName(displayName);
+        }
+      } else {
+        this.authUserId = null;
+        this.authUserEmail = '';
+        this.myPlayerId = getOrCreatePlayerId();
+        // If user signs out while inside an online room, drop back to lobby auth gate
+        if (this.isOnlineGame && isSupabaseConfigured()) {
+          this.mp.destroy();
+          this.isOnlineGame = false;
+          this.onlineRoomCode = '';
+          this.onlineLobbyPlayers = [];
+          this.state = null;
+          this.screen = 'lobby';
+        }
+      }
+      this.render();
+    });
 
     this.mp = new MultiplayerClient({
       onStatus: (status, message) => {
@@ -249,7 +299,51 @@ export class App {
 
   public mount() {
     this.ensureAmbientMotes();
+    window.addEventListener('hashchange', () => this.syncRouteFromHash());
+    this.auth.init().catch(() => {
+      this.authLoading = false;
+      this.render();
+    });
     this.render();
+  }
+
+  private syncRouteFromHash() {
+    const h = window.location.hash;
+    if (h === '#online/host') this.lobbyTab = 'host';
+    else if (h === '#online/join') this.lobbyTab = 'join';
+    else if (h === '#local') this.lobbyTab = 'local';
+    this.render();
+  }
+
+  private setLobbyTab(tab: LobbyTab) {
+    this.lobbyTab = tab;
+    this.authMessage = '';
+    const nextHash = tab === 'host' ? '#online/host' : tab === 'join' ? '#online/join' : '#local';
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+    }
+    // Re-verify session with Supabase Auth server when entering protected online routes
+    if (isProtectedTab(tab) && isSupabaseConfigured()) {
+      this.auth.verifyUser().catch(() => {});
+    }
+    this.render();
+  }
+
+  private async ensureOnlineAuth(): Promise<boolean> {
+    if (!isSupabaseConfigured()) {
+      this.showToast('Supabase belum dihubungkan — lihat panduan setup di tab Online.', true);
+      return false;
+    }
+    const verified = await this.auth.verifyUser();
+    if (!verified) {
+      this.authMessage = 'Sesi login diperlukan untuk masuk ke Online Multiplayer.';
+      this.authMessageIsError = true;
+      this.render();
+      this.showToast('Silakan masuk akun terlebih dahulu.', true);
+      return false;
+    }
+    this.myPlayerId = verified.id;
+    return true;
   }
 
   private ensureAmbientMotes() {
@@ -454,6 +548,7 @@ export class App {
   }
 
   private async createOnlineRoom() {
+    if (!(await this.ensureOnlineAuth())) return;
     const cleanName = this.myName.trim() || 'Host';
     savePlayerName(cleanName);
     this.myName = cleanName;
@@ -480,6 +575,7 @@ export class App {
   }
 
   private async joinOnlineRoom() {
+    if (!(await this.ensureOnlineAuth())) return;
     const cleanName = this.myName.trim() || 'Tamu';
     savePlayerName(cleanName);
     this.myName = cleanName;
@@ -498,8 +594,9 @@ export class App {
     }
   }
 
-  private startOnlineGame() {
+  private async startOnlineGame() {
     if (this.mp.role !== 'host') return;
+    if (!(await this.ensureOnlineAuth())) return;
     if (this.onlineLobbyPlayers.length < 2 || this.onlineLobbyPlayers.length > 5) {
       this.showToast('Minimal 2 pemain (bisa tambah Bot AI).', true);
       return;
@@ -604,6 +701,12 @@ export class App {
 
   private renderLobby(): string {
     const previewGolems = ['yellow', 'green', 'blue', 'pink', 'prism'] as const;
+    const accountChip = this.authUserId
+      ? `<div class="account-pill">
+          <span>👤 <b>${escapeHtml(this.myName)}</b> <small>(${escapeHtml(this.authUserEmail)})</small></span>
+          <button class="btn-secondary btn-sm" data-action="auth-signout">Keluar Akun</button>
+        </div>`
+      : '';
     return `
       <div class="lobby-wrap">
         <div class="lobby-hero">
@@ -613,6 +716,7 @@ export class App {
           <div class="hero-golems">
             ${previewGolems.map((k) => `<img class="hero-golem-thumb" src="${golemArtUrl(k)}" alt="Golem ${k}" />`).join('')}
           </div>
+          ${accountChip}
         </div>
 
         <div class="lobby-card">
@@ -621,18 +725,18 @@ export class App {
               🎮 Lokal + Bot AI
             </button>
             <button class="lobby-tab ${this.lobbyTab === 'host' ? 'active' : ''}" data-action="tab" data-tab="host">
-              ✨ Buat Room Online
+              🔒 Buat Room Online
             </button>
             <button class="lobby-tab ${this.lobbyTab === 'join' ? 'active' : ''}" data-action="tab" data-tab="join">
-              🔗 Gabung Room
+              🔒 Gabung Room
             </button>
           </div>
           <div class="lobby-body">
-            ${this.lobbyTab === 'local' ? this.renderLocalTab() : ''}
-            ${this.lobbyTab === 'host' ? this.renderHostTab() : ''}
-            ${this.lobbyTab === 'join' ? this.renderJoinTab() : ''}
+            ${this.authRecovery ? this.renderPasswordRecoveryCard() : ''}
+            ${!this.authRecovery && this.lobbyTab === 'local' ? this.renderLocalTab() : ''}
+            ${!this.authRecovery && isProtectedTab(this.lobbyTab) ? this.renderProtectedOnlineView(this.lobbyTab) : ''}
             ${
-              this.netMessage && this.lobbyTab !== 'local'
+              this.netMessage && this.lobbyTab !== 'local' && this.authUserId
                 ? `<div class="status-banner ${this.netStatus === 'error' ? 'error' : ''}">${escapeHtml(this.netMessage)}</div>`
                 : ''
             }
@@ -682,6 +786,150 @@ export class App {
           ${this.localSeats.length < 5 ? `<button class="btn-secondary btn-sm" data-action="add-local-bot">+ Bot AI</button>` : ''}
         </div>
         <button class="btn-gold" data-action="start-local">Mulai Permainan ▶</button>
+      </div>
+    `;
+  }
+
+  private renderProtectedOnlineView(tab: 'host' | 'join'): string {
+    if (!isSupabaseConfigured()) {
+      return `
+        <div class="auth-gate">
+          <div class="auth-lock-icon">🛠️</div>
+          <h3>Hubungkan Supabase Dulu untuk Online Multiplayer</h3>
+          <p class="lobby-section-note" style="text-align:center;margin-bottom:10px">
+            Rute <b>${tab === 'host' ? 'Buat Room' : 'Gabung Room'}</b> dilindungi <b>Supabase Auth</b> dan memakai <b>Supabase Realtime</b>.
+            Tambahkan variabel berikut di <b>Vercel → Settings → Environment Variables</b> lalu <b>Redeploy</b>:
+          </p>
+          <div class="env-code-box">
+            <div><code>VITE_SUPABASE_URL</code> = Project URL Supabase</div>
+            <div><code>VITE_SUPABASE_PUBLISHABLE_KEY</code> = <code>sb_publishable_...</code></div>
+          </div>
+          <p class="lobby-section-note" style="text-align:center;margin-top:10px;margin-bottom:12px">
+            Sementara itu, kamu tetap bisa langsung main <b>Lokal + Bot AI</b> tanpa login!
+          </p>
+          <button class="btn-gold" data-action="tab" data-tab="local">🎮 Main Lokal + Bot AI</button>
+        </div>
+      `;
+    }
+
+    if (this.authLoading) {
+      return `
+        <div class="auth-gate">
+          <div class="auth-lock-icon">⏳</div>
+          <h3>Memverifikasi Sesi Login...</h3>
+          <p class="lobby-section-note" style="text-align:center">Tunggu sebentar, mengecek status akun ke Supabase Auth.</p>
+        </div>
+      `;
+    }
+
+    if (!this.authUserId) {
+      return this.renderAuthGate(tab);
+    }
+
+    return tab === 'host' ? this.renderHostTab() : this.renderJoinTab();
+  }
+
+  private renderAuthGate(targetTab: 'host' | 'join'): string {
+    const mode = this.authFormMode;
+    const heading =
+      mode === 'login'
+        ? 'Masuk untuk Online Multiplayer'
+        : mode === 'signup'
+          ? 'Daftar Akun Pemain'
+          : 'Reset Password Akun';
+    const roomHint =
+      targetTab === 'join' && this.joinCodeInput
+        ? `<div class="status-banner" style="margin-top:0;margin-bottom:12px">🔗 Kode room <b>${escapeHtml(this.joinCodeInput)}</b> siap — masuk dulu agar langsung terhubung!</div>`
+        : '';
+
+    return `
+      <div class="auth-gate-form">
+        <div class="auth-header">
+          <span class="auth-badge">🔒 Rute Terlindungi · Supabase Auth</span>
+          <h3>${heading}</h3>
+          <p class="lobby-section-note" style="margin-bottom:10px">
+            Hanya pemain yang sudah login yang bisa membuat atau bergabung ke room online. Mode <b>Lokal + Bot AI</b> tetap terbuka tanpa login.
+          </p>
+        </div>
+        ${roomHint}
+        <div class="auth-mode-switch">
+          <button class="auth-mode-btn ${mode === 'login' ? 'active' : ''}" data-action="auth-mode" data-mode="login">Masuk</button>
+          <button class="auth-mode-btn ${mode === 'signup' ? 'active' : ''}" data-action="auth-mode" data-mode="signup">Daftar</button>
+          <button class="auth-mode-btn ${mode === 'forgot' ? 'active' : ''}" data-action="auth-mode" data-mode="forgot">Lupa Password</button>
+        </div>
+        <form class="form-grid" id="auth-form">
+          ${
+            mode === 'signup'
+              ? `<label class="field-label">
+                  Nama Tampilan
+                  <input class="field-input" id="auth-name-input" type="text" maxlength="18" value="${escapeHtml(this.authNameInput)}" placeholder="Contoh: Raka" />
+                </label>`
+              : ''
+          }
+          <label class="field-label">
+            Email
+            <input class="field-input" id="auth-email-input" type="email" required autocomplete="email" value="${escapeHtml(this.authEmailInput)}" placeholder="nama@email.com" />
+          </label>
+          ${
+            mode !== 'forgot'
+              ? `<label class="field-label">
+                  Password
+                  <input class="field-input" id="auth-password-input" type="password" required minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" value="${escapeHtml(this.authPasswordInput)}" placeholder="Minimal 6 karakter" />
+                </label>`
+              : ''
+          }
+          ${
+            this.authMessage
+              ? `<div class="status-banner ${this.authMessageIsError ? 'error' : ''}" style="margin-top:0">${escapeHtml(this.authMessage)}</div>`
+              : ''
+          }
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px">
+            ${
+              mode === 'login' && this.authMessageIsError && this.authMessage.includes('belum dikonfirmasi')
+                ? `<button type="button" class="btn-secondary btn-sm" data-action="auth-resend">Kirim Ulang Konfirmasi</button>`
+                : `<button type="button" class="btn-secondary btn-sm" data-action="tab" data-tab="local">← Main Lokal</button>`
+            }
+            <button type="submit" class="btn-gold" ${this.authSubmitting ? 'disabled' : ''}>
+              ${
+                this.authSubmitting
+                  ? 'Memproses...'
+                  : mode === 'login'
+                    ? 'Masuk Sekarang →'
+                    : mode === 'signup'
+                      ? 'Daftar Akun ✨'
+                      : 'Kirim Link Reset'
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  private renderPasswordRecoveryCard(): string {
+    return `
+      <div class="auth-gate-form">
+        <div class="auth-header">
+          <span class="auth-badge">🔑 Pemulihan Akun</span>
+          <h3>Buat Password Baru</h3>
+          <p class="lobby-section-note" style="margin-bottom:10px">Masukkan password baru minimal 6 karakter untuk akunmu.</p>
+        </div>
+        <form class="form-grid" id="recovery-form">
+          <label class="field-label">
+            Password Baru
+            <input class="field-input" id="auth-new-password-input" type="password" required minlength="6" autocomplete="new-password" value="${escapeHtml(this.authNewPasswordInput)}" placeholder="Minimal 6 karakter" />
+          </label>
+          ${
+            this.authMessage
+              ? `<div class="status-banner ${this.authMessageIsError ? 'error' : ''}" style="margin-top:0">${escapeHtml(this.authMessage)}</div>`
+              : ''
+          }
+          <div style="display:flex;justify-content:flex-end">
+            <button type="submit" class="btn-gold" ${this.authSubmitting ? 'disabled' : ''}>
+              ${this.authSubmitting ? 'Menyimpan...' : 'Simpan Password Baru'}
+            </button>
+          </div>
+        </form>
       </div>
     `;
   }
@@ -1660,6 +1908,36 @@ export class App {
       this.joinCodeInput = joinCodeInput.value.toUpperCase();
     });
 
+    // Auth inputs
+    const authNameInput = this.root.querySelector<HTMLInputElement>('#auth-name-input');
+    authNameInput?.addEventListener('input', () => {
+      this.authNameInput = authNameInput.value;
+    });
+    const authEmailInput = this.root.querySelector<HTMLInputElement>('#auth-email-input');
+    authEmailInput?.addEventListener('input', () => {
+      this.authEmailInput = authEmailInput.value;
+    });
+    const authPasswordInput = this.root.querySelector<HTMLInputElement>('#auth-password-input');
+    authPasswordInput?.addEventListener('input', () => {
+      this.authPasswordInput = authPasswordInput.value;
+    });
+    const authNewPasswordInput = this.root.querySelector<HTMLInputElement>('#auth-new-password-input');
+    authNewPasswordInput?.addEventListener('input', () => {
+      this.authNewPasswordInput = authNewPasswordInput.value;
+    });
+
+    const authForm = this.root.querySelector<HTMLFormElement>('#auth-form');
+    authForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await this.handleAuthSubmit();
+    });
+
+    const recoveryForm = this.root.querySelector<HTMLFormElement>('#recovery-form');
+    recoveryForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await this.handleRecoverySubmit();
+    });
+
     // Click actions
     this.root.querySelectorAll<HTMLElement>('[data-action]').forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -1675,8 +1953,23 @@ export class App {
   private handleUiAction(action: string, el: HTMLElement) {
     switch (action) {
       case 'tab': {
-        this.lobbyTab = el.dataset.tab as LobbyTab;
+        this.setLobbyTab(el.dataset.tab as LobbyTab);
+        return;
+      }
+      case 'auth-mode': {
+        this.authFormMode = el.dataset.mode as AuthFormMode;
+        this.authMessage = '';
         this.render();
+        return;
+      }
+      case 'auth-signout': {
+        this.auth.signOut().then(() => {
+          this.showToast('Berhasil keluar dari akun.');
+        });
+        return;
+      }
+      case 'auth-resend': {
+        this.handleResendConfirmation();
         return;
       }
       case 'cycle-speed': {
@@ -1985,6 +2278,98 @@ export class App {
         });
         return;
       }
+    }
+  }
+
+  private async handleAuthSubmit() {
+    if (this.authSubmitting) return;
+    this.authSubmitting = true;
+    this.authMessage = '';
+    this.render();
+
+    try {
+      if (this.authFormMode === 'login') {
+        const res = await this.auth.signIn(this.authEmailInput, this.authPasswordInput);
+        if (!res.ok) {
+          this.authMessage = res.error;
+          this.authMessageIsError = true;
+        } else {
+          this.authPasswordInput = '';
+          this.showToast(`Selamat datang, ${getDisplayNameFromUser(res.user)}!`);
+        }
+      } else if (this.authFormMode === 'signup') {
+        const res = await this.auth.signUp(
+          this.authEmailInput,
+          this.authPasswordInput,
+          this.authNameInput,
+        );
+        if (!res.ok) {
+          this.authMessage = res.error;
+          this.authMessageIsError = true;
+        } else if (res.needsConfirmation) {
+          this.authMessage =
+            'Akun berhasil dibuat! Cek email kamu (termasuk folder Spam) untuk konfirmasi, lalu masuk.';
+          this.authMessageIsError = false;
+          this.authFormMode = 'login';
+          this.authPasswordInput = '';
+        } else {
+          this.authPasswordInput = '';
+          this.showToast('Akun terdaftar & langsung masuk!');
+        }
+      } else {
+        const res = await this.auth.resetPassword(this.authEmailInput);
+        if (!res.ok) {
+          this.authMessage = res.error;
+          this.authMessageIsError = true;
+        } else {
+          this.authMessage =
+            'Jika email terdaftar, link reset password sudah dikirim. Cek kotak masuk & folder Spam.';
+          this.authMessageIsError = false;
+        }
+      }
+    } finally {
+      this.authSubmitting = false;
+      this.render();
+    }
+  }
+
+  private async handleResendConfirmation() {
+    if (!this.authEmailInput.trim()) {
+      this.authMessage = 'Isi email kamu terlebih dahulu.';
+      this.authMessageIsError = true;
+      this.render();
+      return;
+    }
+    const res = await this.auth.resendConfirmation(this.authEmailInput);
+    if (!res.ok) {
+      this.authMessage = res.error;
+      this.authMessageIsError = true;
+    } else {
+      this.authMessage = 'Email konfirmasi baru telah dikirim!';
+      this.authMessageIsError = false;
+    }
+    this.render();
+  }
+
+  private async handleRecoverySubmit() {
+    if (this.authSubmitting) return;
+    this.authSubmitting = true;
+    this.authMessage = '';
+    this.render();
+
+    try {
+      const res = await this.auth.updatePassword(this.authNewPasswordInput);
+      if (!res.ok) {
+        this.authMessage = res.error;
+        this.authMessageIsError = true;
+      } else {
+        this.authNewPasswordInput = '';
+        this.showToast('Password berhasil diperbarui!');
+        this.setLobbyTab('host');
+      }
+    } finally {
+      this.authSubmitting = false;
+      this.render();
     }
   }
 }

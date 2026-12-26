@@ -13,13 +13,16 @@ Versi web digital bergaya **fantasi kristal & golem** untuk dimainkan bersama te
   - **Lokal / Gantian 1 Layar** + campuran **Bot AI** dengan **pop-up aksi & jeda giliran yang bisa diatur** (`Lambat 3.2d` / `Normal 2.2d` / `Cepat 1.2d`).
   - **Online Multiplayer**: mendukung **Supabase Realtime** (direkomendasikan — bebas error *host tidak ditemukan*, stabil di semua jaringan HP/Wi-Fi, **tanpa perlu buat tabel SQL!**) dengan fallback otomatis ke **PeerJS WebRTC**.
 
-## Setup Supabase Realtime di Vercel (Gratis, Tanpa SQL!)
-1. Buat project gratis di [supabase.com](https://supabase.com).
-2. Buka **Project Settings → API**, lalu salin **Project URL** dan **anon public key**.
-3. Di [Vercel](https://vercel.com), buka project `century-golem-first-edition-online` → **Settings → Environment Variables**, tambahkan:
+## Setup Supabase Auth & Realtime di Vercel (Gratis, Tanpa SQL!)
+1. Buat project gratis di [supabase.com](https://supabase.com) (atau pause salah satu free project lama jika mencapai batas 2 project gratis).
+2. Buka **Project Settings → API Keys**, lalu salin **Project URL** dan **Publishable key** (`sb_publishable_...`). *(Jangan pernah menaruh `sb_secret_...` atau `service_role` key di frontend!)*
+3. Di **Authentication → URL Configuration** Supabase Dashboard, tambahkan URL Vercel kamu (contoh `https://century-golem-first-edition-online.vercel.app/**`) ke **Redirect URLs** agar link konfirmasi email & reset password kembali ke aplikasi.
+4. Di [Vercel](https://vercel.com), buka project `century-golem-first-edition-online` → **Settings → Environment Variables**, tambahkan (lihat [.env.example](.env.example)):
    - `VITE_SUPABASE_URL` = Project URL Supabase kamu
-   - `VITE_SUPABASE_ANON_KEY` = anon public key Supabase kamu
-4. Buka tab **Deployments** → **Redeploy** agar env var terbaca. Selesai! (Game otomatis menampilkan badge `Server: Supabase Realtime`.)
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = Publishable key (`sb_publishable_...`) kamu *(fallback lama: `VITE_SUPABASE_ANON_KEY`)*
+5. Buka tab **Deployments** → **Redeploy** agar env var terbaca. Setelah aktif:
+   - Tab **Lokal + Bot AI** (`#local`) tetap terbuka tanpa login.
+   - Tab **Buat Room Online** (`#online/host`) & **Gabung Room** (`#online/join` / `?room=KODE`) otomatis dilindungi **Supabase Auth** (Email & Password, Daftar, Konfirmasi Email, dan Lupa Password).
 - **Tampilan & Audio**:
   - Ilustrasi meja batu arkan & 5 jenis golem kristal orisinal di `public/art/`.
   - Efek suara chime kristal/kartu/koin berbasis Web Audio API (bisa di-mute).

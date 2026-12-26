@@ -1,16 +1,12 @@
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import Peer, { type DataConnection } from 'peerjs';
 import type { GameAction, GameState, LobbyPlayer, NetMessage } from '../game/types';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+
+export { isSupabaseConfigured };
 
 const ROOM_PREFIX = 'cgfe-v1-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
-
-export function isSupabaseConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-}
 
 export function getTransportLabel(): string {
   return isSupabaseConfigured() ? 'Supabase Realtime' : 'PeerJS P2P';
@@ -89,13 +85,11 @@ export class MultiplayerClient {
 
   private getSupabase(): SupabaseClient {
     if (!this.supabase) {
-      this.supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        realtime: {
-          params: {
-            eventsPerSecond: 15,
-          },
-        },
-      });
+      const shared = getSupabaseClient();
+      if (!shared) {
+        throw new Error('Supabase belum dikonfigurasi.');
+      }
+      this.supabase = shared;
     }
     return this.supabase;
   }

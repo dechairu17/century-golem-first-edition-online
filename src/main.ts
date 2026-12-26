@@ -26,7 +26,7 @@ function ensureAmbientMotes() {
 }
 
 let activeGame: GameMountHandle | null = null;
-let activeView: 'hub' | 'century-golem' = 'hub';
+let activeView: 'hub' | 'century-golem' | 'patchwork' = 'hub';
 let hub: HubView | null = null;
 
 const auth = new AuthService((snap) => {
@@ -51,6 +51,8 @@ function showHub(updateHash = true) {
     hub = new HubView(root!, auth, (gameId, tab) => {
       if (gameId === 'century-golem') {
         openCenturyGolem(tab ?? 'local');
+      } else if (gameId === 'patchwork') {
+        openPatchwork(tab ?? 'local');
       }
     });
   }
@@ -89,6 +91,36 @@ async function openCenturyGolem(initialTab: 'local' | 'host' | 'join' = 'local')
   });
 }
 
+async function openPatchwork(initialTab: 'local' | 'host' | 'join' = 'local') {
+  if (activeGame) {
+    activeGame.unmount();
+    activeGame = null;
+  }
+  activeView = 'patchwork';
+  document.title = 'Patchwork — Boardgame Digital by dechairu';
+  root!.innerHTML = `<div class="hub-loading">Memuat Patchwork...</div>`;
+
+  const nextHash =
+    initialTab === 'host'
+      ? '#/play/patchwork/online/host'
+      : initialTab === 'join'
+        ? '#/play/patchwork/online/join'
+        : '#/play/patchwork';
+  if (window.location.hash !== nextHash) {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+  }
+
+  const mod = await import('./games/patchwork');
+  activeGame = mod.mountPatchwork(root!, {
+    auth,
+    initialTab,
+    onBackToHub: () => {
+      history.replaceState(null, '', window.location.pathname);
+      showHub(true);
+    },
+  });
+}
+
 function routeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash;
@@ -96,6 +128,18 @@ function routeFromUrl() {
   // Backwards compatibility for shared invite links (?room=XXXXX) & legacy auth/online hashes
   if (params.get('room')) {
     openCenturyGolem('join');
+    return;
+  }
+  if (hash === '#/play/patchwork/online/host') {
+    openPatchwork('host');
+    return;
+  }
+  if (hash === '#/play/patchwork/online/join') {
+    openPatchwork('join');
+    return;
+  }
+  if (hash === '#/play/patchwork') {
+    openPatchwork('local');
     return;
   }
   if (hash === '#online/host' || hash === '#/play/century-golem/online/host') {

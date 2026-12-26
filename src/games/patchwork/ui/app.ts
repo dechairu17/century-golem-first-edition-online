@@ -1,0 +1,1021 @@
+import type { User } from '@supabase/supabase-js';
+import type { AuthService } from '../../../auth/auth';
+import { getDisplayNameFromUser } from '../../../auth/auth';
+import {
+  BUTTON_TRIGGERS,
+  GRID_SIZE,
+  TRACK_END,
+  canPlaceCells,
+  countEmptySquares,
+  getShapeBounds,
+  transformCells,
+} from '../game/patches';
+import {
+  applyPatchworkAction,
+  createInitialPatchworkState,
+  getAvailablePatches,
+  livePatchworkScore,
+} from '../game/engine';
+import { choosePatchworkBotAction } from '../game/ai';
+import { PatchworkMultiplayer, isSupabaseConfigured, normalizeRoomCode } from '../net/multiplayer';
+import type {
+  BotDifficulty,
+  Cell,
+  PatchDef,
+  PatchworkAction,
+  PatchworkActionEvent,
+  PatchworkLobbyPlayer,
+  PatchworkPlayerConfig,
+  PatchworkPlayerState,
+  PatchworkState,
+} from '../game/types';
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+export class PatchworkApp {
+  private root: HTMLElement;
+  private auth: AuthService;
+  private onBackToHub: () => void;
+
+  private screen: 'lobby' | 'game' = 'lobby';
+  private tab: 'local' | 'host' | 'join' = 'local';
+  private myName = 'Penjahit 1';
+  private myPlayerId = `pw-${Math.random().toString(36).slice(2, 9)}`;
+
+  private localSeats: [PatchworkPlayerConfig, PatchworkPlayerConfig] = [
+    { id: 'pw-local-1', name: 'Penjahit 1', isBot: false, botDifficulty: 'normal', avatarColor: '#fde047' },
+    { id: 'pw-local-2', name: 'Bot Benang', isBot: true, botDifficulty: 'normal', avatarColor: '#7dd3fc' },
+  ];
+
+  // Online
+  private mp: PatchworkMultiplayer;
+  private isOnline = false;
+  private onlineCode = '';
+  private onlineHostId = '';
+  private onlineLobby: PatchworkLobbyPlayer[] = [];
+  private joinCode = '';
+  private netMsg = '';
+  private netError = false;
+
+  // Game & interactive placement
+  private state: PatchworkState | null = null;
+  private selectedChoice: 0 | 1 | 2 | null = null;
+  private rotation: 0 | 1 | 2 | 3 = 0;
+  private flipped = false;
+  private hoverCell: Cell | null = null;
+  private speedMode: 'slow' | 'normal' | 'fast' = 'normal';
+  private popup: { event: PatchworkActionEvent; ms: number } | null = null;
+  private lastEventId = 0;
+  private showRules = false;
+  private toast: { text: string; isError: boolean } | null = null;
+
+  private botTimer: number | null = null;
+  private popupTimer: number | null = null;
+  private toastTimer: number | null = null;
+  private keyHandler = (e: KeyboardEvent) => this.handleKeyDown(e);
+
+  constructor(
+    root: HTMLElement,
+    options: { auth: AuthService; initialTab?: 'local' | 'host' | 'join'; onBackToHub: () => void },
+  ) {
+    this.root = root;
+    this.auth = options.auth;
+    this.onBackToHub = options.onBackToHub;
+    if (options.initialTab) this.tab = options.initialTab;
+
+    if (this.auth.user) {
+      this.myPlayerId = this.auth.user.id;
+      this.myName = getDisplayNameFromUser(this.auth.user);
+      this.localSeats[0].name = this.myName;
+    }
+
+    this.mp = new PatchworkMultiplayer({
+      onStatus: (status, message) => {
+        this.netMsg = message ?? '';
+        this.netError = status === 'error';
+        this.render();
+      },
+      onLobbySync: (code, players, hostId, started) => {
+        this.onlineCode = code;
+        this.onlineLobby = players;
+        this.onlineHostId = hostId;
+        if (!started && this.screen === 'game') {
+          this.screen = 'lobby';
+          this.state = null;
+        }
+        this.render();
+      },
+      onGameStart: (state) => {
+        this.isOnline = true;
+        this.screen = 'game';
+        this.lastEventId = 0;
+        this.setState(state);
+      },
+      onStateSync: (state) => {
+        this.setState(state);
+      },
+      onActionRequest: (action) => {
+        if (this.mp.role === 'host') this.hostApply(action);
+      },
+      onActionRejected: (reason) => this.showToast(reason, true),
+      onGuestConnected: (playerId, name, avatarColor) => {
+        if (this.mp.role !== 'host') return;
+        const ex = this.onlineLobby.find((p) => p.id === playerId);
+        if (ex) {
+          ex.connected = true;
+          ex.name = name || ex.name;
+        } else {
+          if (this.onlineLobby.length >= 2) {
+            this.mp.kickGuest(playerId, 'Room Patchwork penuh (2 pemain).');
+            return;
+          }
+          this.onlineLobby.push({
+            id: playerId,
+            name: name || 'Penjahit 2',
+            isHost: false,
+            isBot: false,
+            botDifficulty: 'normal',
+            avatarColor: avatarColor || '#7dd3fc',
+            connected: true,
+          });
+        }
+        this.syncOnlineLobby();
+        if (this.state) this.mp.sendToPlayer(playerId, { type: 'STATE_SYNC', state: this.state });
+        this.render();
+      },
+      onGuestDisconnected: (playerId) => {
+        if (this.mp.role !== 'host') return;
+        const lp = this.onlineLobby.find((p) => p.id === playerId);
+        if (lp) lp.connected = false;
+        this.syncOnlineLobby();
+        this.render();
+      },
+      onKicked: (reason) => {
+        this.onlineCode = '';
+        this.onlineLobby = [];
+        this.screen = 'lobby';
+        this.state = null;
+        this.showToast(reason, true);
+        this.render();
+      },
+    });
+  }
+
+  public mount() {
+    window.addEventListener('keydown', this.keyHandler);
+    this.render();
+  }
+
+  public unmount() {
+    window.removeEventListener('keydown', this.keyHandler);
+    if (this.botTimer !== null) window.clearTimeout(this.botTimer);
+    if (this.popupTimer !== null) window.clearTimeout(this.popupTimer);
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.mp.destroy();
+  }
+
+  public handleAuthUpdate(user: User | null) {
+    if (user) {
+      this.myPlayerId = user.id;
+      this.myName = getDisplayNameFromUser(user);
+    }
+    this.render();
+  }
+
+  private handleKeyDown(e: KeyboardEvent) {
+    if (this.screen !== 'game' || this.selectedChoice === null) return;
+    if (e.key === 'r' || e.key === 'R') {
+      this.rotation = ((this.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+      this.render();
+    } else if (e.key === 'f' || e.key === 'F') {
+      this.flipped = !this.flipped;
+      this.render();
+    } else if (e.key === 'Escape') {
+      this.selectedChoice = null;
+      this.hoverCell = null;
+      this.render();
+    }
+  }
+
+  private getDelayMs(isBig = false): number {
+    const base = this.speedMode === 'slow' ? 3000 : this.speedMode === 'normal' ? 2000 : 1100;
+    return base + (isBig ? 600 : 0);
+  }
+
+  private showToast(text: string, isError = false) {
+    this.toast = { text, isError };
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.render();
+    this.toastTimer = window.setTimeout(() => {
+      this.toast = null;
+      this.render();
+    }, 2800);
+  }
+
+  private syncOnlineLobby() {
+    this.mp.broadcast({
+      type: 'LOBBY_SYNC',
+      roomCode: this.onlineCode,
+      players: this.onlineLobby,
+      hostId: this.onlineHostId,
+      started: this.screen === 'game',
+    });
+  }
+
+  private setState(next: PatchworkState) {
+    this.state = next;
+    this.selectedChoice = null;
+    this.hoverCell = null;
+
+    if (next.lastEvent && next.lastEvent.id > this.lastEventId) {
+      this.lastEventId = next.lastEvent.id;
+      const ms = this.getDelayMs(Boolean(next.lastEvent.got7x7 || next.lastEvent.leathersGained));
+      if (this.popupTimer !== null) window.clearTimeout(this.popupTimer);
+      this.popup = { event: next.lastEvent, ms };
+      this.popupTimer = window.setTimeout(() => {
+        this.popup = null;
+        this.render();
+      }, ms);
+    }
+
+    this.render();
+    this.scheduleBot();
+  }
+
+  private getViewer(): PatchworkPlayerState | null {
+    if (!this.state) return null;
+    if (this.isOnline) {
+      return this.state.players.find((p) => p.id === this.myPlayerId) ?? this.state.players[0];
+    }
+    const act = this.state.players[this.state.activeSeat];
+    if (!act.isBot) return act;
+    return this.state.players.find((p) => !p.isBot) ?? act;
+  }
+
+  private isMyTurn(): boolean {
+    if (!this.state || this.state.phase === 'finished') return false;
+    const act = this.state.players[this.state.activeSeat];
+    if (this.isOnline) return act.id === this.myPlayerId;
+    return !act.isBot;
+  }
+
+  private scheduleBot() {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (!this.state || this.state.phase === 'finished') return;
+    if (this.isOnline && this.mp.role !== 'host') return;
+    const act = this.state.players[this.state.activeSeat];
+    if (!act.isBot) return;
+
+    this.botTimer = window.setTimeout(() => {
+      if (!this.state || this.state.phase === 'finished') return;
+      const cur = this.state.players[this.state.activeSeat];
+      if (!cur.isBot) return;
+      this.hostApply(choosePatchworkBotAction(this.state, cur));
+    }, this.getDelayMs(Boolean(this.state.lastEvent?.got7x7)));
+  }
+
+  private dispatch(action: PatchworkAction) {
+    if (this.isOnline && this.mp.role === 'guest') {
+      this.mp.sendToHost({ type: 'ACTION_REQUEST', action });
+      this.selectedChoice = null;
+      this.render();
+      return;
+    }
+    this.hostApply(action);
+  }
+
+  private hostApply(action: PatchworkAction) {
+    if (!this.state) return;
+    const res = applyPatchworkAction(this.state, action);
+    if (!res.ok) {
+      if (this.isOnline && action.playerId !== this.myPlayerId) {
+        this.mp.sendToPlayer(action.playerId, { type: 'ACTION_REJECTED', reason: res.reason });
+      } else {
+        this.showToast(res.reason, true);
+      }
+      return;
+    }
+    this.setState(res.state);
+    if (this.isOnline && this.mp.role === 'host') {
+      this.mp.broadcast({ type: 'STATE_SYNC', state: res.state });
+    }
+  }
+
+  private async ensureAuth(): Promise<boolean> {
+    if (!isSupabaseConfigured()) {
+      this.showToast('Supabase belum dihubungkan.', true);
+      return false;
+    }
+    const user = await this.auth.verifyUser();
+    if (!user) {
+      this.showToast('Masuk akun di Hub / tab Online terlebih dahulu.', true);
+      return false;
+    }
+    this.myPlayerId = user.id;
+    this.myName = getDisplayNameFromUser(user);
+    return true;
+  }
+
+  private startLocal() {
+    this.isOnline = false;
+    this.screen = 'game';
+    this.lastEventId = 0;
+    this.setState(createInitialPatchworkState([
+      { ...this.localSeats[0], name: this.localSeats[0].name.trim() || 'Penjahit 1' },
+      { ...this.localSeats[1], name: this.localSeats[1].name.trim() || 'Penjahit 2' },
+    ]));
+  }
+
+  private async createOnlineRoom() {
+    if (!(await this.ensureAuth())) return;
+    try {
+      const code = await this.mp.hostRoom(this.myPlayerId, this.myName, '#fde047');
+      this.onlineCode = code;
+      this.onlineHostId = this.myPlayerId;
+      this.onlineLobby = [
+        {
+          id: this.myPlayerId,
+          name: this.myName,
+          isHost: true,
+          isBot: false,
+          botDifficulty: 'normal',
+          avatarColor: '#fde047',
+          connected: true,
+        },
+      ];
+      this.render();
+    } catch (e) {
+      this.showToast((e as Error).message, true);
+    }
+  }
+
+  private async joinOnlineRoom() {
+    if (!(await this.ensureAuth())) return;
+    try {
+      const code = normalizeRoomCode(this.joinCode);
+      await this.mp.joinRoom(code, this.myPlayerId, this.myName, '#7dd3fc');
+      this.onlineCode = code;
+      this.render();
+    } catch (e) {
+      this.showToast((e as Error).message, true);
+    }
+  }
+
+  private startOnline() {
+    if (this.mp.role !== 'host' || this.onlineLobby.length !== 2) return;
+    const cfgs: [PatchworkPlayerConfig, PatchworkPlayerConfig] = [
+      { ...this.onlineLobby[0] },
+      { ...this.onlineLobby[1] },
+    ];
+    const st = createInitialPatchworkState(cfgs);
+    this.isOnline = true;
+    this.screen = 'game';
+    this.lastEventId = 0;
+    this.mp.broadcast({ type: 'START_GAME', state: st });
+    this.syncOnlineLobby();
+    this.setState(st);
+  }
+
+  // ==================== RENDER ====================
+  private render() {
+    const html = `
+      ${this.screen === 'lobby' ? this.renderLobby() : this.renderGame()}
+      ${this.popup && this.screen === 'game' ? this.renderPopup() : ''}
+      ${this.showRules ? this.renderRules() : ''}
+      ${this.toast ? `<div class="toast ${this.toast.isError ? 'error' : ''}">${escapeHtml(this.toast.text)}</div>` : ''}
+    `;
+    this.root.innerHTML = html;
+    this.bindEvents();
+  }
+
+  private renderLobby(): string {
+    return `
+      <div class="lobby-wrap">
+        <div class="lobby-hero">
+          <div class="hero-badge">Duel Puzzle Kain · 2 Pemain</div>
+          <h1 class="hero-title">PATCHWORK</h1>
+          <div class="hero-subtitle">Boardgame Digital by dechairu</div>
+        </div>
+
+        <div class="lobby-card">
+          <div class="lobby-tabs">
+            <button class="lobby-tab ${this.tab === 'local' ? 'active' : ''}" data-pw="tab" data-tab="local">🎮 Lokal + Bot AI</button>
+            <button class="lobby-tab ${this.tab === 'host' ? 'active' : ''}" data-pw="tab" data-tab="host">🔒 Buat Room (2P)</button>
+            <button class="lobby-tab ${this.tab === 'join' ? 'active' : ''}" data-pw="tab" data-tab="join">🔒 Gabung Room</button>
+          </div>
+          <div class="lobby-body">
+            ${this.tab === 'local' ? this.renderLocalTab() : this.renderOnlineTab()}
+            ${this.netMsg && this.tab !== 'local' ? `<div class="status-banner ${this.netError ? 'error' : ''}">${escapeHtml(this.netMsg)}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="lobby-footer-links">
+          <button class="btn-icon" data-pw="hub">🏠 Katalog Game</button>
+          <button class="btn-icon" data-pw="rules">📖 Panduan Main</button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderLocalTab(): string {
+    return `
+      <p class="lobby-section-note">
+        Jahit kain terbaik ke papan <b>9×9</b> milikmu! Setiap petak kosong di akhir permainan bernilai <b>−2 poin</b>, kancing bernilai <b>+1 poin</b>, dan kotak <b>7×7</b> pertama dapat bonus <b>+7 poin</b>.
+      </p>
+      <div class="seat-list">
+        ${this.localSeats
+          .map(
+            (s, i) => `
+          <div class="seat-row">
+            <div class="seat-avatar" style="background:${s.avatarColor};cursor:default">${escapeHtml((s.name[0] || 'P').toUpperCase())}</div>
+            <input class="seat-input" data-pw-name="${i}" value="${escapeHtml(s.name)}" maxlength="18" />
+            <select class="field-select" data-pw-type="${i}">
+              <option value="human" ${!s.isBot ? 'selected' : ''}>Manusia</option>
+              <option value="bot-easy" ${s.isBot && s.botDifficulty === 'easy' ? 'selected' : ''}>Bot Mudah</option>
+              <option value="bot-normal" ${s.isBot && s.botDifficulty === 'normal' ? 'selected' : ''}>Bot Normal</option>
+              <option value="bot-hard" ${s.isBot && s.botDifficulty === 'hard' ? 'selected' : ''}>Bot Sulit</option>
+            </select>
+          </div>`,
+          )
+          .join('')}
+      </div>
+      <div class="lobby-actions-row" style="justify-content:flex-end">
+        <button class="btn-gold" data-pw="start-local">Mulai Menjahit ▶</button>
+      </div>
+    `;
+  }
+
+  private renderOnlineTab(): string {
+    if (!this.auth.user) {
+      return `
+        <div class="auth-gate">
+          <div class="auth-lock-icon">🔒</div>
+          <h3>Login Dulu untuk Online Multiplayer</h3>
+          <p class="lobby-section-note" style="text-align:center">
+            Masuk akun Supabase lewat halaman <b>Katalog</b> (tombol <i>Masuk / Daftar</i>) untuk membuat atau bergabung ke room Patchwork 2 pemain.
+          </p>
+          <button class="btn-gold" data-pw="hub">🏠 Buka Katalog & Login</button>
+        </div>
+      `;
+    }
+
+    if (this.tab === 'host') {
+      if (!this.onlineCode || this.mp.role !== 'host') {
+        return `
+          <div class="transport-badge transport-supabase">🟢 Terhubung sebagai <b>${escapeHtml(this.myName)}</b> · Supabase Realtime</div>
+          <p class="lobby-section-note">Buat room khusus <b>2 pemain</b> — bisa lawan teman atau tambah Bot AI.</p>
+          <div style="display:flex;justify-content:flex-end">
+            <button class="btn-gold" data-pw="create-room">Buat Room Patchwork ✨</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="room-code-box">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#78350f;text-transform:uppercase">Kode Room</div>
+            <div class="room-code-val">${escapeHtml(this.onlineCode)}</div>
+          </div>
+          <button class="btn-danger btn-sm" data-pw="leave-room">Tutup Room</button>
+        </div>
+        <div class="seat-list">
+          ${this.onlineLobby
+            .map(
+              (p) => `<div class="seat-row">
+                <div class="seat-avatar" style="background:${p.avatarColor};cursor:default">${escapeHtml((p.name[0] || 'P').toUpperCase())}</div>
+                <div style="flex:1;font-weight:700">${escapeHtml(p.name)}</div>
+                ${p.isHost ? '<span class="seat-tag">Host</span>' : ''}
+                ${p.isBot ? '<span class="seat-tag seat-tag-bot">Bot</span>' : ''}
+              </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="lobby-actions-row">
+          ${this.onlineLobby.length < 2 ? `<button class="btn-secondary btn-sm" data-pw="add-online-bot">+ Lawan Bot</button>` : '<span></span>'}
+          <button class="btn-gold" data-pw="start-online" ${this.onlineLobby.length !== 2 ? 'disabled' : ''}>Mulai (2/2) ▶</button>
+        </div>
+      `;
+    }
+
+    if (this.mp.role === 'guest' && this.onlineLobby.length > 0) {
+      return `
+        <div class="room-code-box">
+          <div><div style="font-size:11px;font-weight:700;color:#78350f">Room</div><div class="room-code-val">${escapeHtml(this.onlineCode)}</div></div>
+          <button class="btn-danger btn-sm" data-pw="leave-room">Keluar</button>
+        </div>
+        <p class="lobby-section-note" style="text-align:center">Menunggu host memulai permainan...</p>
+      `;
+    }
+
+    return `
+      <div class="transport-badge transport-supabase">🟢 Terhubung sebagai <b>${escapeHtml(this.myName)}</b></div>
+      <div class="form-grid">
+        <label class="field-label">Kode Room Patchwork
+          <input class="field-input" id="pw-join-code" value="${escapeHtml(this.joinCode)}" maxlength="8" placeholder="Contoh: A4K9P" style="text-transform:uppercase;letter-spacing:0.16em;font-weight:800" />
+        </label>
+        <div style="display:flex;justify-content:flex-end">
+          <button class="btn-gold" data-pw="join-room">Gabung Room →</button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderGame(): string {
+    const s = this.state;
+    if (!s) return '';
+    const active = s.players[s.activeSeat];
+    const viewer = this.getViewer()!;
+    const opponent = s.players[1 - viewer.seatIndex];
+    const myTurn = this.isMyTurn();
+    const available = getAvailablePatches(s);
+    const selectedPatch = this.selectedChoice !== null ? available.find((x) => x.choiceIndex === this.selectedChoice)?.patch ?? null : null;
+    const isPlacingLeather = s.phase === 'placing-leather' && myTurn;
+    const speedLabel = this.speedMode === 'slow' ? 'Lambat' : this.speedMode === 'normal' ? 'Normal' : 'Cepat';
+
+    return `
+      <div class="pw-shell">
+        <header class="pw-hud">
+          <div class="pw-hud-left">
+            <button class="btn-icon btn-sm" data-pw="hub">🏠 Katalog</button>
+            <span class="pw-brand">PATCHWORK</span>
+            <span class="hud-pill">${s.bonus7x7Available ? '🏅 Bonus 7×7 (+7) Tersedia' : '🏅 Bonus 7×7 Sudah Direbut'}</span>
+            ${this.isOnline && this.onlineCode ? `<span class="hud-pill hud-room">Room ${escapeHtml(this.onlineCode)}</span>` : ''}
+          </div>
+          <div class="pw-hud-right">
+            <button class="btn-icon btn-sm" data-pw="speed">⏱ ${speedLabel}</button>
+            <button class="btn-icon btn-sm" data-pw="rules">📖 Aturan</button>
+            <button class="btn-icon btn-sm" data-pw="leave-game">🚪 Keluar</button>
+          </div>
+        </header>
+
+        <!-- Time Track -->
+        <section class="pw-track-panel">
+          <div class="pw-track-head">
+            <span class="pw-track-title">⏳ Jalur Waktu (0 – 53)</span>
+            <span>Giliran: <b>${escapeHtml(active.name)}</b>${active.isBot ? ' 🤖' : ''} · 🔵 Pendapatan Kancing · 🟫 Tambalan Kulit</span>
+          </div>
+          <div class="pw-track-scroll">
+            ${Array.from({ length: TRACK_END + 1 })
+              .map((_, pos) => {
+                const isInc = BUTTON_TRIGGERS.includes(pos);
+                const isLth = s.leatherTriggers.includes(pos);
+                const isFin = pos === TRACK_END;
+                const here = s.players.filter((p) => p.position === pos);
+                return `
+                  <div class="pw-cell ${isFin ? 'finish' : isLth ? 'leather' : isInc ? 'income' : ''}">
+                    <span>${pos}</span>
+                    <div class="pw-tokens">
+                      ${here
+                        .map(
+                          (p) =>
+                            `<span class="pw-token ${s.topSeat === p.seatIndex && here.length > 1 ? 'top' : ''}" style="background:${p.avatarColor}" title="${escapeHtml(p.name)}"></span>`,
+                        )
+                        .join('')}
+                    </div>
+                    <span>${isFin ? '🏁' : isLth ? '🟫' : isInc ? '🔵' : ''}</span>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </section>
+
+        <!-- Players Strip -->
+        <section class="pw-players">
+          ${s.players
+            .map(
+              (p) => `
+            <div class="pw-pcard ${p.seatIndex === s.activeSeat ? 'active' : ''}">
+              <div class="pw-pcard-top">
+                <div class="seat-avatar" style="background:${p.avatarColor};width:28px;height:28px;font-size:12px;cursor:default">${escapeHtml((p.name[0] || 'P').toUpperCase())}</div>
+                <div class="pw-pcard-name">${escapeHtml(p.name)} ${p.isBot ? '🤖' : ''}</div>
+                <div class="pw-pcard-score">${livePatchworkScore(p)} pts</div>
+              </div>
+              <div class="pw-pcard-stats">
+                <span class="pw-stat-chip">🔵 ${p.buttons} kancing</span>
+                <span class="pw-stat-chip">📈 +${p.buttonIncomeTotal}/ikon</span>
+                <span class="pw-stat-chip">⏳ ${p.position}/53</span>
+                <span class="pw-stat-chip">⬜ ${countEmptySquares(p.grid)} kosong</span>
+                ${p.has7x7Bonus ? '<span class="pw-stat-chip" style="background:#fef9c3;border-color:#f59e0b">🏅 +7</span>' : ''}
+              </div>
+            </div>`,
+            )
+            .join('')}
+        </section>
+
+        <!-- Main Board: Market + 9x9 Quilt -->
+        <section class="pw-main">
+          <!-- Left: Active/Viewer 9x9 Quilt -->
+          <div class="pw-panel">
+            <div class="pw-quilt-header">
+              <div class="pw-quilt-title">🧵 Papan Jahit ${escapeHtml(viewer.name)} (9×9)</div>
+              <div class="pw-quilt-tools">
+                ${
+                  selectedPatch
+                    ? `
+                      <button class="btn-secondary btn-sm" data-pw="rotate">↻ Putar (R)</button>
+                      <button class="btn-secondary btn-sm" data-pw="flip">⇄ Balik (F)</button>
+                      <button class="btn-danger btn-sm" data-pw="cancel-sel">Batal</button>
+                    `
+                    : ''
+                }
+              </div>
+            </div>
+
+            ${
+              isPlacingLeather
+                ? `<div class="pw-leather-banner">🟫 Kamu mendapatkan <b>Tambalan Kulit 1×1</b>! Klik salah satu petak kosong di papanmu (${viewer.pendingLeathers} tersisa).</div>`
+                : selectedPatch
+                  ? `<div class="status-banner" style="margin:0 0 8px">Arahkan kursor & klik petak di papan untuk menjahit <b>${escapeHtml(selectedPatch.name)}</b> (tekan <b>R</b> putar / <b>F</b> balik).</div>`
+                  : ''
+            }
+
+            ${this.renderQuiltGrid(viewer, selectedPatch, isPlacingLeather, false)}
+
+            <div class="pw-opponent-box">
+              <span>Papan ${escapeHtml(opponent.name)} (${countEmptySquares(opponent.grid)} petak kosong)</span>
+              ${this.renderQuiltGrid(opponent, null, false, true)}
+            </div>
+          </div>
+
+          <!-- Right: Market Patches & Advance Action -->
+          <div class="pw-panel">
+            <div class="pw-quilt-header">
+              <div class="pw-quilt-title">🧺 3 Kain Berikutnya</div>
+              <button class="btn-gold btn-sm" data-pw="advance" ${myTurn && s.phase === 'playing' ? '' : 'disabled'}>
+                ⏩ Maju (+${Math.max(0, Math.min(TRACK_END, opponent.position + 1) - viewer.position)} kancing)
+              </button>
+            </div>
+            <p class="lobby-section-note" style="margin-bottom:8px">
+              ${
+                myTurn && s.phase === 'playing'
+                  ? 'Pilih salah satu dari 3 kain di bawah lalu klik papan 9×9, atau klik <b>Maju</b> untuk mengumpulkan kancing.'
+                  : `Menunggu <b>${escapeHtml(active.name)}</b> melangkah...`
+              }
+            </p>
+            <div class="pw-market-list">
+              ${available
+                .map(({ choiceIndex, patch }) => {
+                  const canAfford = viewer.buttons >= patch.buttonCost;
+                  const isSel = this.selectedChoice === choiceIndex;
+                  return `
+                    <button class="pw-patch-card ${isSel ? 'selected' : ''}" data-pw="pick-patch" data-choice="${choiceIndex}" ${myTurn && s.phase === 'playing' && canAfford ? '' : 'disabled'}>
+                      <span class="pw-patch-name">${escapeHtml(patch.name)}</span>
+                      ${this.renderMiniShape(patch)}
+                      <div class="pw-patch-costs">
+                        <span class="pw-cost-btn">🔵 ${patch.buttonCost}</span>
+                        <span class="pw-cost-time">⏳ ${patch.timeCost}</span>
+                        ${patch.buttonIncome > 0 ? `<span class="pw-cost-inc">+${patch.buttonIncome}</span>` : ''}
+                      </div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div style="font-size:11px;font-weight:700;color:#64748b;margin-top:8px">Antrean Kain Berikutnya (${s.ring.length} tersisa):</div>
+            <div class="pw-upcoming">
+              ${Array.from({ length: Math.min(6, Math.max(0, s.ring.length - 3)) })
+                .map((_, idx) => {
+                  const p = s.ring[(s.spoolIndex + 3 + idx) % s.ring.length];
+                  return `<div class="pw-up-chip"><span>${escapeHtml(p.name)}</span><span>🔵${p.buttonCost} ⏳${p.timeCost}</span></div>`;
+                })
+                .join('')}
+            </div>
+
+            <div style="margin-top:12px;border-top:1px dashed rgba(30,41,82,0.14);padding-top:10px">
+              <div style="font-size:11px;font-weight:800;color:#92400e;margin-bottom:6px;text-transform:uppercase">Riwayat Terakhir</div>
+              <div style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto">
+                ${s.log
+                  .slice(0, 8)
+                  .map(
+                    (l) =>
+                      `<div class="log-item"><b style="color:${l.playerColor}">${escapeHtml(l.playerName)}</b> ${escapeHtml(l.text)}</div>`,
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        ${s.phase === 'finished' && s.scores ? this.renderEndModal() : ''}
+      </div>
+    `;
+  }
+
+  private renderQuiltGrid(
+    player: PatchworkPlayerState,
+    selectedPatch: PatchDef | null,
+    isLeatherMode: boolean,
+    mini: boolean,
+  ): string {
+    const previewSet = new Map<string, 'ok' | 'bad'>();
+    if (!mini && selectedPatch && this.hoverCell) {
+      const cells = transformCells(selectedPatch.cells, this.rotation, this.flipped);
+      const valid = canPlaceCells(player.grid, cells, this.hoverCell[0], this.hoverCell[1]);
+      for (const [dr, dc] of cells) {
+        const r = this.hoverCell[0] + dr;
+        const c = this.hoverCell[1] + dc;
+        if (r >= 0 && c >= 0 && r < GRID_SIZE && c < GRID_SIZE) {
+          previewSet.set(`${r},${c}`, valid ? 'ok' : 'bad');
+        }
+      }
+    }
+
+    const cellsHtml: string[] = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        const g = player.grid[r][c];
+        const prev = previewSet.get(`${r},${c}`);
+        const cls = [
+          'pw-sq',
+          g ? `filled fab-${g.pattern}${g.isLeather ? ' leather-sq' : ''}` : '',
+          !mini && (selectedPatch || isLeatherMode) ? 'interactive' : '',
+          !mini && isLeatherMode && !g ? 'leather-target' : '',
+          prev === 'ok' ? 'preview-ok' : prev === 'bad' ? 'preview-bad' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const style = g ? `style="background-color:${g.color}"` : '';
+        if (mini) {
+          cellsHtml.push(`<div class="${cls}" ${style}></div>`);
+        } else {
+          cellsHtml.push(`<button class="${cls}" ${style} data-pw-cell="${r},${c}" aria-label="Baris ${r + 1} Kolom ${c + 1}"></button>`);
+        }
+      }
+    }
+    return `<div class="pw-grid ${mini ? 'pw-grid-mini' : ''}">${cellsHtml.join('')}</div>`;
+  }
+
+  private renderMiniShape(patch: PatchDef): string {
+    const { rows, cols } = getShapeBounds(patch.cells);
+    const set = new Set(patch.cells.map(([r, c]) => `${r},${c}`));
+    const items: string[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (set.has(`${r},${c}`)) {
+          items.push(`<span class="pw-mini-sq fab-${patch.pattern}" style="background-color:${patch.color}"></span>`);
+        } else {
+          items.push(`<span class="pw-mini-empty"></span>`);
+        }
+      }
+    }
+    return `<div class="pw-mini-shape" style="grid-template-columns:repeat(${cols}, 14px)">${items.join('')}</div>`;
+  }
+
+  private renderPopup(): string {
+    if (!this.popup) return '';
+    const { event, ms } = this.popup;
+    return `
+      <div class="action-popup action-popup-${event.kind === 'buy' ? 'produce' : event.kind === 'leather' ? 'upgrade' : 'trade'}" data-pw="dismiss-popup">
+        <div class="ap-head">
+          <div class="ap-avatar" style="background:${event.playerColor}">${escapeHtml((event.playerName[0] || 'P').toUpperCase())}</div>
+          <div class="ap-who">
+            <span class="ap-name">${escapeHtml(event.playerName)} ${event.isBot ? '<small class="ap-bot-tag">BOT</small>' : ''}</span>
+            <span class="ap-badge">${escapeHtml(event.badge)}</span>
+          </div>
+          <span class="ap-close">✕</span>
+        </div>
+        <div class="ap-detail">
+          ${event.patchName ? `<span class="ap-card-name">“${escapeHtml(event.patchName)}”</span>` : ''}
+          <div style="font-size:13px;font-weight:700;color:#334155">
+            ${event.kind === 'advance' ? `Maju <b>${event.steps}</b> langkah · <b>+${event.buttonsDelta}</b> kancing` : ''}
+            ${event.kind === 'buy' ? `Bayar <b>${Math.abs(event.buttonsDelta ?? 0)}</b> kancing · Maju <b>${event.steps}</b> waktu` : ''}
+            ${event.kind === 'leather' ? `Menutup 1 petak kosong di papan!` : ''}
+          </div>
+          ${event.incomeGained ? `<span class="ap-tag-bonus">🔵 Pendapatan +${event.incomeGained} kancing!</span>` : ''}
+          ${event.leathersGained ? `<span class="ap-tag-pay">🟫 +${event.leathersGained} Tambalan Kulit!</span>` : ''}
+          ${event.got7x7 ? `<span class="ap-final-alert">🏅 Bonus Kotak 7×7 (+7 poin)!</span>` : ''}
+        </div>
+        <div class="ap-timer-bar" style="animation-duration:${ms}ms"></div>
+      </div>
+    `;
+  }
+
+  private renderEndModal(): string {
+    const s = this.state!;
+    const scores = s.scores!;
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div style="text-align:center">
+            <div style="font-size:38px">🏆</div>
+            <h2>${escapeHtml(scores[0].name)} Menang!</h2>
+            <p class="modal-sub">Skor akhir = Kancing + Bonus 7×7 − (Petak Kosong × 2)</p>
+          </div>
+          <div class="podium-list">
+            ${scores
+              .map(
+                (sc) => `
+              <div class="podium-row rank-${sc.rank}">
+                <div class="podium-rank">${sc.rank === 1 ? '🥇' : '🥈'}</div>
+                <div class="podium-info">
+                  <div class="podium-name">${escapeHtml(sc.name)} ${sc.isBot ? '🤖' : ''}</div>
+                  <div class="podium-break">Kancing: +${sc.buttons} · Bonus 7×7: +${sc.bonus7x7} · Kosong (${sc.emptySquares}): −${sc.emptyPenalty}</div>
+                </div>
+                <div class="podium-total">${sc.total}</div>
+              </div>`,
+              )
+              .join('')}
+          </div>
+          <div class="modal-actions">
+            <button class="btn-secondary" data-pw="leave-game">Kembali ke Lobi</button>
+            <button class="btn-gold" data-pw="restart">🔄 Main Lagi</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderRules(): string {
+    return `
+      <div class="modal-backdrop" data-pw="close-rules">
+        <div class="modal-card">
+          <h2>📖 Panduan Patchwork (2 Pemain)</h2>
+          <div class="rules-list">
+            <div class="rule-box"><b>Urutan Giliran:</b> Pemain dengan token waktu <b>paling belakang</b> selalu bermain duluan (bisa main beberapa kali berturut-turut!). Jika posisi sama, token yang <b>di atas</b> main duluan.</div>
+            <div class="rule-box"><b>Aksi 1 — Maju & Ambil Kancing:</b> Loncat tepat ke 1 petak di depan lawan. Dapat <b>1 kancing per petak</b> yang dilewati.</div>
+            <div class="rule-box"><b>Aksi 2 — Jahit Kain:</b> Pilih 1 dari <b>3 kain</b> berikutnya, bayar biaya kancing, putar (<b>R</b>) / balik (<b>F</b>), lalu pasang di papan 9×9 tanpa menumpuk. Maju sesuai biaya waktu.</div>
+            <div class="rule-box"><b>Pendapatan & Tambalan Kulit:</b> Saat melewati <b>🔵</b>, dapat kancing sebanyak total ikon kancing di papanmu. Saat melewati <b>🟫</b> pertama kali, langsung dapat Tambalan Kulit 1×1 gratis.</div>
+            <div class="rule-box"><b>Skor Akhir:</b> Setelah keduanya sampai di petak 53: <b>Kancing + Bonus 7×7 (+7) − (Petak Kosong × 2)</b>.</div>
+          </div>
+          <div class="modal-actions"><button class="btn-gold" data-pw="close-rules">Mengerti!</button></div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== EVENTS ====================
+  private bindEvents() {
+    this.root.querySelectorAll<HTMLInputElement>('[data-pw-name]').forEach((el) => {
+      el.addEventListener('input', () => {
+        this.localSeats[Number(el.dataset.pwName)].name = el.value;
+      });
+    });
+    this.root.querySelectorAll<HTMLSelectElement>('[data-pw-type]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const idx = Number(el.dataset.pwType);
+        if (el.value === 'human') this.localSeats[idx].isBot = false;
+        else {
+          this.localSeats[idx].isBot = true;
+          this.localSeats[idx].botDifficulty = el.value.replace('bot-', '') as BotDifficulty;
+        }
+        this.render();
+      });
+    });
+    const jc = this.root.querySelector<HTMLInputElement>('#pw-join-code');
+    jc?.addEventListener('input', () => (this.joinCode = jc.value.toUpperCase()));
+
+    // Click buttons
+    this.root.querySelectorAll<HTMLElement>('[data-pw]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        const act = el.dataset.pw;
+        if (!act) return;
+        if (act === 'close-rules' && e.target !== el && el.classList.contains('modal-backdrop')) return;
+        e.stopPropagation();
+
+        switch (act) {
+          case 'hub': this.onBackToHub(); return;
+          case 'tab': this.tab = el.dataset.tab as 'local' | 'host' | 'join'; this.render(); return;
+          case 'rules': this.showRules = true; this.render(); return;
+          case 'close-rules': this.showRules = false; this.render(); return;
+          case 'dismiss-popup':
+            if (this.popupTimer !== null) window.clearTimeout(this.popupTimer);
+            this.popup = null;
+            this.render();
+            return;
+          case 'speed':
+            this.speedMode = this.speedMode === 'normal' ? 'slow' : this.speedMode === 'slow' ? 'fast' : 'normal';
+            this.showToast(`Kecepatan: ${this.speedMode}`);
+            return;
+          case 'start-local': this.startLocal(); return;
+          case 'create-room': this.createOnlineRoom(); return;
+          case 'join-room': this.joinOnlineRoom(); return;
+          case 'add-online-bot':
+            if (this.onlineLobby.length < 2) {
+              this.onlineLobby.push({
+                id: `pw-bot-${Date.now()}`,
+                name: 'Bot Benang',
+                isHost: false,
+                isBot: true,
+                botDifficulty: 'normal',
+                avatarColor: '#7dd3fc',
+                connected: true,
+              });
+              this.syncOnlineLobby();
+              this.render();
+            }
+            return;
+          case 'start-online': this.startOnline(); return;
+          case 'leave-room': this.mp.destroy(); this.onlineCode = ''; this.onlineLobby = []; this.render(); return;
+          case 'leave-game':
+            if (this.botTimer !== null) window.clearTimeout(this.botTimer);
+            this.mp.destroy();
+            this.isOnline = false;
+            this.screen = 'lobby';
+            this.state = null;
+            this.render();
+            return;
+          case 'restart':
+            if (this.state) {
+              const cfgs: [PatchworkPlayerConfig, PatchworkPlayerConfig] = [
+                { ...this.state.players[0] },
+                { ...this.state.players[1] },
+              ];
+              const next = createInitialPatchworkState(cfgs);
+              this.lastEventId = 0;
+              this.setState(next);
+              if (this.isOnline && this.mp.role === 'host') this.mp.broadcast({ type: 'STATE_SYNC', state: next });
+            }
+            return;
+          case 'pick-patch':
+            this.selectedChoice = Number(el.dataset.choice) as 0 | 1 | 2;
+            this.rotation = 0;
+            this.flipped = false;
+            this.hoverCell = null;
+            this.render();
+            return;
+          case 'rotate':
+            this.rotation = ((this.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+            this.render();
+            return;
+          case 'flip':
+            this.flipped = !this.flipped;
+            this.render();
+            return;
+          case 'cancel-sel':
+            this.selectedChoice = null;
+            this.hoverCell = null;
+            this.render();
+            return;
+          case 'advance': {
+            const viewer = this.getViewer();
+            if (viewer && this.isMyTurn()) this.dispatch({ type: 'ADVANCE', playerId: viewer.id });
+            return;
+          }
+        }
+      });
+    });
+
+    // Quilt cell hover & click
+    this.root.querySelectorAll<HTMLButtonElement>('[data-pw-cell]').forEach((btn) => {
+      const [r, c] = btn.dataset.pwCell!.split(',').map(Number);
+      btn.addEventListener('mouseenter', () => {
+        if (this.selectedChoice === null) return;
+        if (this.hoverCell && this.hoverCell[0] === r && this.hoverCell[1] === c) return;
+        this.hoverCell = [r, c];
+        this.updatePreviewClasses();
+      });
+      btn.addEventListener('click', () => {
+        const viewer = this.getViewer();
+        if (!viewer || !this.state || !this.isMyTurn()) return;
+        if (this.state.phase === 'placing-leather') {
+          this.dispatch({ type: 'PLACE_LEATHER', playerId: viewer.id, row: r, col: c });
+        } else if (this.selectedChoice !== null) {
+          this.dispatch({
+            type: 'BUY_PATCH',
+            playerId: viewer.id,
+            choiceIndex: this.selectedChoice,
+            rotation: this.rotation,
+            flipped: this.flipped,
+            row: r,
+            col: c,
+          });
+        }
+      });
+    });
+  }
+
+  private updatePreviewClasses() {
+    if (!this.state || this.selectedChoice === null) return;
+    const viewer = this.getViewer();
+    if (!viewer) return;
+    const patch = getAvailablePatches(this.state).find((x) => x.choiceIndex === this.selectedChoice)?.patch;
+    if (!patch) return;
+
+    this.root.querySelectorAll<HTMLElement>('[data-pw-cell]').forEach((el) => {
+      el.classList.remove('preview-ok', 'preview-bad');
+    });
+    if (!this.hoverCell) return;
+
+    const cells = transformCells(patch.cells, this.rotation, this.flipped);
+    const valid = canPlaceCells(viewer.grid, cells, this.hoverCell[0], this.hoverCell[1]);
+    for (const [dr, dc] of cells) {
+      const nr = this.hoverCell[0] + dr;
+      const nc = this.hoverCell[1] + dc;
+      if (nr >= 0 && nc >= 0 && nr < GRID_SIZE && nc < GRID_SIZE) {
+        const el = this.root.querySelector(`[data-pw-cell="${nr},${nc}"]`);
+        el?.classList.add(valid ? 'preview-ok' : 'preview-bad');
+      }
+    }
+  }
+}

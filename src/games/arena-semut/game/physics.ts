@@ -1,4 +1,4 @@
-import type { ItemDef, ItemId, MapId, WeaponDef, WeaponId } from './types';
+import type { AttackModeDef, AttackModeId, ItemDef, ItemId, MapId, WeaponDef, WeaponId } from './types';
 
 export const WORLD_W = 1200;
 export const WORLD_H = 680;
@@ -7,11 +7,19 @@ export const WIND_ACCEL = 42; // px/s^2 per wind unit
 export const MAX_LAUNCH_SPEED = 860; // px/s at 100% power
 export const ANT_RADIUS = 16;
 
+// Classic 240 Energy Economy: walking & attack modes share one tactical pool
+export const MAX_ENERGY = 240;
+export const WALK_STEP_PX = 8;
+export const WALK_ENERGY_PER_STEP = 3;
+export const KNOCK_BASE = 185;
+export const KNOCK_SCALE = 235;
+export const FALL_DMG_SPEED = 410;
+
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   bazooka: {
     id: 'bazooka',
     name: 'Bazooka Biji',
-    damage: 210,
+    damage: 215,
     blastRadius: 68,
     craterRadius: 44,
     splits: 1,
@@ -23,18 +31,18 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'mortar',
     name: 'Mortir Acorn',
     damage: 295,
-    blastRadius: 86,
-    craterRadius: 56,
+    blastRadius: 88,
+    craterRadius: 58,
     splits: 1,
     color: '#ef4444',
     icon: '💣',
-    desc: 'Ledakan besar & damage tinggi.',
+    desc: 'Ledakan besar & daya dorong kuat.',
   },
   cluster: {
     id: 'cluster',
     name: 'Granat Pecah',
-    damage: 135,
-    blastRadius: 54,
+    damage: 140,
+    blastRadius: 56,
     craterRadius: 36,
     splits: 3,
     color: '#8b5cf6',
@@ -43,12 +51,135 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
 };
 
+export const ATTACK_MODES: AttackModeDef[] = [
+  {
+    id: 'normal',
+    name: 'Normal',
+    shortLabel: 'Normal',
+    energyCost: 0,
+    damageMul: 1,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '🎯',
+    accent: '#0ea5e9',
+    desc: 'Tembakan standar tanpa biaya energi.',
+  },
+  {
+    id: 'pow10',
+    name: 'Daya +10%',
+    shortLabel: '+10%',
+    energyCost: 50,
+    damageMul: 1.1,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '✨',
+    accent: '#10b981',
+    desc: 'Naikkan damage +10%.',
+  },
+  {
+    id: 'pow20',
+    name: 'Daya +20%',
+    shortLabel: '+20%',
+    energyCost: 55,
+    damageMul: 1.2,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '💪',
+    accent: '#22c55e',
+    desc: 'Naikkan damage +20%.',
+  },
+  {
+    id: 'pow30',
+    name: 'Daya +30%',
+    shortLabel: '+30%',
+    energyCost: 70,
+    damageMul: 1.3,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '🔥',
+    accent: '#f59e0b',
+    desc: 'Naikkan damage +30%.',
+  },
+  {
+    id: 'pow40',
+    name: 'Daya +40%',
+    shortLabel: '+40%',
+    energyCost: 80,
+    damageMul: 1.4,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '⚡',
+    accent: '#f97316',
+    desc: 'Naikkan damage +40%.',
+  },
+  {
+    id: 'pow50',
+    name: 'Daya +50%',
+    shortLabel: '+50%',
+    energyCost: 85,
+    damageMul: 1.5,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '💥',
+    accent: '#ef4444',
+    desc: 'Naikkan damage +50%.',
+  },
+  {
+    id: 'double',
+    name: 'Beruntun +1',
+    shortLabel: '+1',
+    energyCost: 110,
+    damageMul: 0.65,
+    shots: 2,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '×2',
+    accent: '#d946ef',
+    desc: '2 tembakan beruntun (65% damage/peluru).',
+  },
+  {
+    id: 'triple',
+    name: 'Beruntun +2',
+    shortLabel: '+2',
+    energyCost: 110,
+    damageMul: 0.48,
+    shots: 3,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '×3',
+    accent: '#a855f7',
+    desc: '3 tembakan beruntun (48% damage/peluru).',
+  },
+  {
+    id: 'spread3',
+    name: 'Sebar 3',
+    shortLabel: 'Sebar 3',
+    energyCost: 110,
+    damageMul: 0.42,
+    shots: 1,
+    simultaneous: 3,
+    spreadDeg: 8,
+    icon: '🌟',
+    accent: '#06b6d4',
+    desc: '3 peluru menyebar lebar bersamaan.',
+  },
+];
+
+const MODE_LOOKUP = new Map<AttackModeId, AttackModeDef>(ATTACK_MODES.map((m) => [m.id, m]));
+
+export function getAttackMode(id: AttackModeId | undefined): AttackModeDef {
+  return (id && MODE_LOOKUP.get(id)) || ATTACK_MODES[0];
+}
+
 export const ITEMS: Record<ItemId, ItemDef> = {
-  plus1: { id: 'plus1', name: 'Tembak +1', shortLabel: '+1', hotkey: '1', energyCost: 40, icon: '✖️2', color: '#f59e0b' },
-  plus2: { id: 'plus2', name: 'Triple +2', shortLabel: '+2', hotkey: '2', energyCost: 75, icon: '✖️3', color: '#ea580c' },
-  dmg50: { id: 'dmg50', name: 'Daya +50%', shortLabel: '+50%', hotkey: '3', energyCost: 45, icon: '🔥', color: '#e11d48' },
-  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', hotkey: '4', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
-  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', hotkey: '5', energyCost: 55, icon: '🍯', color: '#10b981' },
+  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', hotkey: 'F', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
+  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', hotkey: 'H', energyCost: 55, icon: '🍯', color: '#10b981' },
 };
 
 export interface MapMeta {
@@ -56,10 +187,14 @@ export interface MapMeta {
   name: string;
   desc: string;
   skyTop: string;
+  skyMid: string;
   skyBottom: string;
   groundTop: string;
+  groundRim: string;
   groundFill: string;
   groundDeep: string;
+  hillFar: string;
+  hillNear: string;
   badgeColor: string;
 }
 
@@ -67,34 +202,46 @@ export const MAPS: Record<MapId, MapMeta> = {
   meadow: {
     id: 'meadow',
     name: 'Bukit Hijau',
-    desc: 'Padang rumput cerah klasik dengan jurang di kedua sisi.',
-    skyTop: '#38bdf8',
-    skyBottom: '#fef3c7',
-    groundTop: '#22c55e',
-    groundFill: '#b45309',
-    groundDeep: '#78350f',
+    desc: 'Padang rumput cerah dengan platform daun & jurang tepi.',
+    skyTop: '#2cb0f6',
+    skyMid: '#8adbfb',
+    skyBottom: '#fff3c4',
+    groundTop: '#4ade80',
+    groundRim: '#16a34a',
+    groundFill: '#b8682e',
+    groundDeep: '#783f18',
+    hillFar: '#a7e89b',
+    hillNear: '#74cf6f',
     badgeColor: '#10b981',
   },
   canyon: {
     id: 'canyon',
     name: 'Ngarai Gurun',
-    desc: 'Dua tebing batu dihubungkan jembatan tipis — seru dilubangi!',
-    skyTop: '#fb923c',
+    desc: 'Dua tebing batu + jembatan tipis yang seru dihancurkan!',
+    skyTop: '#f97316',
+    skyMid: '#fdba74',
     skyBottom: '#fef9c3',
-    groundTop: '#f59e0b',
+    groundTop: '#fbbf24',
+    groundRim: '#b45309',
     groundFill: '#c2410c',
     groundDeep: '#7c2d12',
+    hillFar: '#fed7aa',
+    hillNear: '#ea8c4a',
     badgeColor: '#f97316',
   },
   mushroom: {
     id: 'mushroom',
     name: 'Taman Jamur',
-    desc: 'Teras bertingkat penuh jamur raksasa bernuansa magis.',
-    skyTop: '#818cf8',
+    desc: 'Teras bertingkat magis penuh jamur bercahaya & platform melayang.',
+    skyTop: '#6366f1',
+    skyMid: '#a78bfa',
     skyBottom: '#fbcfe8',
-    groundTop: '#14b8a6',
+    groundTop: '#2dd4bf',
+    groundRim: '#0f766e',
     groundFill: '#6d28d9',
     groundDeep: '#3b0764',
+    hillFar: '#c4b5fd',
+    hillNear: '#8b5cf6',
     badgeColor: '#8b5cf6',
   },
 };
@@ -111,7 +258,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** Generate 1D surface height profile + void gaps for each map */
+/** Generate destructible terrain mask with scenic floating leaf/stone platforms */
 export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
   const rng = mulberry32(seed);
   const mask = new Uint8Array(WORLD_W * WORLD_H);
@@ -120,7 +267,7 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
 
   for (let x = 0; x < WORLD_W; x++) {
     const nx = x / WORLD_W;
-    // Leave voids on far edges so ants can fall off the island!
+    // Leave voids on far edges for classic ring-out falls!
     if (nx < 0.05 || nx > 0.95) continue;
 
     let topY = WORLD_H;
@@ -128,40 +275,57 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
 
     if (mapId === 'meadow') {
       topY =
-        395 +
-        Math.sin(nx * Math.PI * 2.2 + phase1) * 58 +
-        Math.cos(nx * Math.PI * 5.0 + phase2) * 26 -
-        Math.sin(nx * Math.PI) * 55;
-      bottomY = WORLD_H - 25 - Math.abs(nx - 0.5) * 90;
+        420 +
+        Math.sin(nx * Math.PI * 2.2 + phase1) * 50 +
+        Math.cos(nx * Math.PI * 5.0 + phase2) * 20 -
+        Math.sin(nx * Math.PI) * 38;
+      bottomY = WORLD_H - 18 - Math.abs(nx - 0.5) * 70;
     } else if (mapId === 'canyon') {
-      if (nx > 0.38 && nx < 0.62) {
+      if (nx > 0.37 && nx < 0.63) {
         // Thin destructible skybridge!
-        topY = 408 + Math.sin(nx * Math.PI * 8) * 10;
-        bottomY = topY + 62;
+        topY = 428 + Math.sin(nx * Math.PI * 8) * 9;
+        bottomY = topY + 56;
       } else {
-        // High twin canyon cliffs
-        const side = nx <= 0.38 ? nx / 0.38 : (1 - nx) / 0.38;
-        topY = 305 + side * 42 + Math.sin(nx * Math.PI * 6 + phase1) * 22;
-        bottomY = WORLD_H - 20;
+        const side = nx <= 0.37 ? nx / 0.37 : (1 - nx) / 0.37;
+        topY = 335 + side * 44 + Math.sin(nx * Math.PI * 6 + phase1) * 18;
+        bottomY = WORLD_H - 18;
       }
     } else {
-      // Stepped floating mushroom island platforms
       const step = Math.floor(nx * 5);
-      const heights = [420, 345, 295, 355, 425];
-      topY = heights[Math.min(4, step)] + Math.sin(nx * Math.PI * 10 + phase1) * 14;
-      bottomY = topY + (step === 2 ? 155 : 210);
-      if (Math.abs(nx - 0.21) < 0.025 || Math.abs(nx - 0.79) < 0.025) {
-        // Slight scenic gaps between outer steps
+      const heights = [438, 372, 325, 378, 442];
+      topY = heights[Math.min(4, step)] + Math.sin(nx * Math.PI * 10 + phase1) * 12;
+      bottomY = topY + (step === 2 ? 150 : 200);
+      if (Math.abs(nx - 0.2) < 0.015 || Math.abs(nx - 0.8) < 0.015) {
         continue;
       }
     }
 
-    const ty = Math.max(180, Math.min(WORLD_H - 60, Math.floor(topY)));
+    const ty = Math.max(200, Math.min(WORLD_H - 60, Math.floor(topY)));
     const by = Math.max(ty + 28, Math.min(WORLD_H - 8, Math.floor(bottomY)));
     for (let y = ty; y <= by; y++) {
       mask[y * WORLD_W + x] = 1;
     }
   }
+
+  // Add 2 rounded floating platforms for vertical micro-world cover!
+  const addFloatingPad = (cx: number, cy: number, halfW: number, thickness: number) => {
+    for (let dx = -halfW; dx <= halfW; dx++) {
+      const x = Math.round(cx + dx);
+      if (x < 20 || x >= WORLD_W - 20) continue;
+      const t = Math.abs(dx) / halfW;
+      const arch = Math.round((1 - t * t) * 7);
+      const bottomTap = Math.round((1 - t * t) * thickness);
+      const yTop = Math.max(120, Math.round(cy - arch));
+      const yBot = Math.min(WORLD_H - 120, Math.round(cy + 8 + bottomTap));
+      for (let y = yTop; y <= yBot; y++) {
+        mask[y * WORLD_W + x] = 1;
+      }
+    }
+  };
+
+  addFloatingPad(420 + Math.round((rng() - 0.5) * 40), 255 + Math.round(rng() * 32), 68, 18);
+  addFloatingPad(780 + Math.round((rng() - 0.5) * 40), 240 + Math.round(rng() * 36), 68, 18);
+
   return mask;
 }
 
@@ -200,7 +364,7 @@ export function carveCrater(mask: Uint8Array, cx: number, cy: number, radius: nu
 
 export function launchVelocity(angleDeg: number, power: number, facing: 1 | -1): { vx: number; vy: number } {
   const rad = (angleDeg * Math.PI) / 180;
-  const speed = (Math.max(10, Math.min(100, power)) / 100) * MAX_LAUNCH_SPEED;
+  const speed = (Math.max(12, Math.min(100, power)) / 100) * MAX_LAUNCH_SPEED;
   return {
     vx: Math.cos(rad) * speed * facing,
     vy: -Math.sin(rad) * speed,

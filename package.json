@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/baloo-2": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
     "@supabase/supabase-js": "2.121.0",
     "peerjs": "^1.5.4"
   },

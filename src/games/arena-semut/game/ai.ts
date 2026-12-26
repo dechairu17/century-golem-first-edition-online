@@ -1,18 +1,17 @@
 import { GRAVITY, WIND_ACCEL, WORLD_H, WORLD_W, isSolid, launchVelocity } from './physics';
-import type { AntState, WeaponId } from './types';
+import type { AntState, AttackModeId, WeaponId } from './types';
 
 export interface BotPlan {
   facing: 1 | -1;
   angle: number;
   power: number;
   weapon: WeaponId;
-  usePlus1: boolean;
-  useDmg50: boolean;
+  attackMode: AttackModeId;
 }
 
 /**
- * Ballistic solver for AI Ants:
- * Simulates candidate (angle, power) pairs accounting for GRAVITY + WIND + terrain!
+ * Fast ballistic solver for AI Ants:
+ * Evaluates candidate (angle, power) pairs accounting for GRAVITY + WIND + terrain.
  */
 export function computeBotShot(
   shooter: AntState,
@@ -21,14 +20,14 @@ export function computeBotShot(
   wind: number,
 ): BotPlan {
   const facing: 1 | -1 = target.x >= shooter.x ? 1 : -1;
-  const startX = shooter.x + facing * 14;
+  const startX = shooter.x + facing * 16;
   const startY = shooter.y - 22;
 
   let bestAngle = 48;
   let bestPower = 60;
   let bestDist = Infinity;
 
-  const candidateAngles = [25, 35, 45, 55, 65, 72];
+  const candidateAngles = [24, 34, 44, 54, 64, 74];
   const dt = 0.045;
 
   for (const angle of candidateAngles) {
@@ -59,7 +58,7 @@ export function computeBotShot(
     }
   }
 
-  // Apply realistic difficulty jitter
+  // Apply difficulty jitter
   const diff = shooter.botDifficulty;
   const angleErr = diff === 'easy' ? 10 : diff === 'normal' ? 4 : 1.5;
   const powerErr = diff === 'easy' ? 13 : diff === 'normal' ? 5.5 : 2;
@@ -68,8 +67,17 @@ export function computeBotShot(
 
   const weaponPool: WeaponId[] = diff === 'easy' ? ['bazooka'] : ['bazooka', 'mortar', 'cluster'];
   const weapon = weaponPool[Math.floor(Math.random() * weaponPool.length)];
-  const usePlus1 = diff !== 'easy' && bestDist < 55 && shooter.energy >= 40 && Math.random() < 0.45;
-  const useDmg50 = diff === 'hard' && bestDist < 42 && shooter.energy >= 45 && Math.random() < 0.5;
 
-  return { facing, angle: finalAngle, power: finalPower, weapon, usePlus1, useDmg50 };
+  // Choose an energy attack mode suited to accuracy & remaining energy
+  let attackMode: AttackModeId = 'normal';
+  if (diff === 'normal' && bestDist < 55 && shooter.energy >= 55 && Math.random() < 0.5) {
+    attackMode = shooter.energy >= 110 && Math.random() < 0.35 ? 'double' : 'pow20';
+  } else if (diff === 'hard' && bestDist < 48 && shooter.energy >= 70) {
+    const roll = Math.random();
+    if (shooter.energy >= 110 && roll < 0.38) attackMode = roll < 0.2 ? 'double' : 'triple';
+    else if (shooter.energy >= 85 && roll < 0.78) attackMode = 'pow50';
+    else attackMode = 'pow30';
+  }
+
+  return { facing, angle: finalAngle, power: finalPower, weapon, attackMode };
 }

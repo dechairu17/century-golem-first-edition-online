@@ -16,6 +16,15 @@ export const WINGS: Record<WingId, { name: string; icon: string; color: string }
   fire: { name: 'Sayap Api', icon: '🔥', color: '#f97316' },
 };
 
+export const BODY_COLORS: Array<{ hex: string; label: string }> = [
+  { hex: '#ef4444', label: 'Merah' },
+  { hex: '#f97316', label: 'Oranye' },
+  { hex: '#eab308', label: 'Emas' },
+  { hex: '#22c55e', label: 'Hijau' },
+  { hex: '#0ea5e9', label: 'Biru' },
+  { hex: '#8b5cf6', label: 'Ungu' },
+];
+
 export const PETS: Record<PetId, { name: string; icon: string; color: string; bonusDmg: number }> = {
   none: { name: 'Tanpa Pet', icon: '—', color: 'transparent', bonusDmg: 0 },
   ladybug: { name: 'Kumbang Merah', icon: '🐞', color: '#ef4444', bonusDmg: 55 },

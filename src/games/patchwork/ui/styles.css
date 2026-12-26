@@ -134,20 +134,97 @@
   box-shadow: 0 0 0 1.5px #1e1b4b, 0 2px 5px rgba(0, 0, 0, 0.35);
 }
 
-/* Main Split Grid */
+/* Main 2-Board Side-by-Side Layout: Board 1 (Spiral Track) | Board 2 (9x9 Quilt Puzzle) */
 .pw-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 
 .pw-panel {
-  background: rgba(255, 253, 248, 0.93);
-  border: 1.5px solid rgba(245, 158, 11, 0.38);
-  border-radius: 18px;
-  padding: 13px 14px;
-  box-shadow: 0 10px 26px rgba(30, 58, 95, 0.14);
+  background: linear-gradient(165deg, rgba(255, 251, 235, 0.95) 0%, rgba(245, 235, 255, 0.94) 100%);
+  border: 2px solid rgba(168, 85, 247, 0.42);
+  border-radius: 20px;
+  padding: 14px 15px;
+  box-shadow: 0 12px 30px rgba(88, 28, 135, 0.16);
+}
+
+.pw-board-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
+  margin-bottom: 4px;
+}
+
+.pw-board-tag.orange {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fdba74;
+}
+
+.pw-spiral-wrap {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 3px solid #4c1d95;
+  box-shadow: 0 10px 26px rgba(59, 7, 100, 0.28);
+  background: #2e1065;
+}
+
+.pw-spiral-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pw-svg-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Contrasting Personal Quilt Board Themes (matching Patchwork Halloween Edition!) */
+.pw-grid-p1 {
+  background: linear-gradient(145deg, #fde68a 0%, #fdba74 100%);
+  border: 3.5px solid #c2410c;
+  box-shadow: inset 0 3px 10px rgba(154, 52, 18, 0.24), 0 8px 20px rgba(234, 88, 12, 0.2);
+}
+
+.pw-grid-p2 {
+  background: linear-gradient(145deg, #f3e8ff 0%, #d8b4fe 100%);
+  border: 3.5px solid #6b21a8;
+  box-shadow: inset 0 3px 10px rgba(88, 28, 135, 0.24), 0 8px 20px rgba(124, 58, 237, 0.2);
+}
+
+.pw-spool-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(109, 40, 217, 0.22);
+}
+
+.pw-spool-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4c1d95;
 }
 
 /* Player Score Bar */

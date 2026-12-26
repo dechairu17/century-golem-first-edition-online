@@ -18,6 +18,13 @@ import {
 } from '../game/engine';
 import { choosePatchworkBotAction } from '../game/ai';
 import { PatchworkMultiplayer, isSupabaseConfigured, normalizeRoomCode } from '../net/multiplayer';
+import {
+  SPIRAL_CELLS,
+  eyeballSvg,
+  goldenPumpkinSvg,
+  gravestoneSvg,
+  pumpkinPawnSvg,
+} from './icons';
 import type {
   BotDifficulty,
   Cell,
@@ -558,38 +565,6 @@ export class PatchworkApp {
           </div>
         </header>
 
-        <!-- Time Track -->
-        <section class="pw-track-panel">
-          <div class="pw-track-head">
-            <span class="pw-track-title">⏳ Jalur Waktu (0 – 53)</span>
-            <span>Giliran: <b>${escapeHtml(active.name)}</b>${active.isBot ? ' 🤖' : ''} · 👁️ Pendapatan Mata · 🪦 Tambalan Nisan</span>
-          </div>
-          <div class="pw-track-scroll">
-            ${Array.from({ length: TRACK_END + 1 })
-              .map((_, pos) => {
-                const isInc = BUTTON_TRIGGERS.includes(pos);
-                const isLth = s.leatherTriggers.includes(pos);
-                const isFin = pos === TRACK_END;
-                const here = s.players.filter((p) => p.position === pos);
-                return `
-                  <div class="pw-cell ${isFin ? 'finish' : isLth ? 'leather' : isInc ? 'income' : ''}">
-                    <span>${pos}</span>
-                    <div class="pw-tokens">
-                      ${here
-                        .map(
-                          (p) =>
-                            `<span class="pw-token ${s.topSeat === p.seatIndex && here.length > 1 ? 'top' : ''}" style="background:${p.avatarColor}" title="${escapeHtml(p.name)}"></span>`,
-                        )
-                        .join('')}
-                    </div>
-                    <span>${isFin ? '🏁' : isLth ? '🪦' : isInc ? '👁️' : ''}</span>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
-        </section>
-
         <!-- Players Strip -->
         <section class="pw-players">
           ${s.players
@@ -597,13 +572,13 @@ export class PatchworkApp {
               (p) => `
             <div class="pw-pcard ${p.seatIndex === s.activeSeat ? 'active' : ''}">
               <div class="pw-pcard-top">
-                <div class="seat-avatar" style="background:${p.avatarColor};width:28px;height:28px;font-size:12px;cursor:default">${escapeHtml((p.name[0] || 'P').toUpperCase())}</div>
+                <span style="display:inline-flex">${pumpkinPawnSvg(p.seatIndex === 0 ? '#f97316' : '#9333ea', p.seatIndex === 0 ? '#7c2d12' : '#3b0764', 28)}</span>
                 <div class="pw-pcard-name">${escapeHtml(p.name)} ${p.isBot ? '🤖' : ''}</div>
                 <div class="pw-pcard-score">${livePatchworkScore(p)} pts</div>
               </div>
               <div class="pw-pcard-stats">
-                <span class="pw-stat-chip">👁️ ${p.buttons} mata</span>
-                <span class="pw-stat-chip">📈 +${p.buttonIncomeTotal}/ikon</span>
+                <span class="pw-stat-chip">${eyeballSvg(14)} ${p.buttons} mata</span>
+                <span class="pw-stat-chip">📈 +${p.buttonIncomeTotal}/mata</span>
                 <span class="pw-stat-chip">⏳ ${p.position}/53</span>
                 <span class="pw-stat-chip">⬜ ${countEmptySquares(p.grid)} kosong</span>
                 ${p.has7x7Bonus ? '<span class="pw-stat-chip" style="background:#fef9c3;border-color:#f59e0b">🏅 +7</span>' : ''}
@@ -613,12 +588,65 @@ export class PatchworkApp {
             .join('')}
         </section>
 
-        <!-- Main Board: Market + 9x9 Quilt -->
+        <!-- TRUE 2-BOARD SIDE-BY-SIDE LAYOUT: Board 1 (Spiral Track) | Board 2 (9x9 Personal Puzzle) -->
         <section class="pw-main">
-          <!-- Left: Active/Viewer 9x9 Quilt -->
+          <!-- BOARD 1: Spiral Time Track + 3 Next Patches -->
           <div class="pw-panel">
             <div class="pw-quilt-header">
-              <div class="pw-quilt-title">🧵 Papan Jahit ${escapeHtml(viewer.name)} (9×9)</div>
+              <div>
+                <span class="pw-board-tag">Board 1 · Papan Jalur Bersama</span>
+                <div class="pw-quilt-title">⏳ Jalur Spiral Waktu (0 – 53)</div>
+              </div>
+              <button class="btn-gold btn-sm" data-pw="advance" ${myTurn && s.phase === 'playing' ? '' : 'disabled'}>
+                ⏩ Maju (+${Math.max(0, Math.min(TRACK_END, opponent.position + 1) - viewer.position)} mata)
+              </button>
+            </div>
+
+            ${this.renderSpiralBoard(s)}
+
+            <div class="pw-spool-bar">
+              <span class="pw-spool-label">${gravestoneSvg(22)} 3 Kain Berikutnya (dari Nisan Netral)</span>
+              <span style="font-size:11px;font-weight:700;color:#64748b">${s.ring.length} kain tersisa</span>
+            </div>
+
+            <div class="pw-market-list">
+              ${available
+                .map(({ choiceIndex, patch }) => {
+                  const canAfford = viewer.buttons >= patch.buttonCost;
+                  const isSel = this.selectedChoice === choiceIndex;
+                  return `
+                    <button class="pw-patch-card ${isSel ? 'selected' : ''}" data-pw="pick-patch" data-choice="${choiceIndex}" ${myTurn && s.phase === 'playing' && canAfford ? '' : 'disabled'}>
+                      <span class="pw-patch-name">${escapeHtml(patch.name)}</span>
+                      ${this.renderMiniShape(patch)}
+                      <div class="pw-patch-costs">
+                        <span class="pw-cost-btn">${eyeballSvg(13)} ${patch.buttonCost}</span>
+                        <span class="pw-cost-time">⏳ ${patch.timeCost}</span>
+                        ${patch.buttonIncome > 0 ? `<span class="pw-cost-inc">+${patch.buttonIncome}</span>` : ''}
+                      </div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div style="font-size:10.5px;font-weight:700;color:#64748b;margin-top:4px">Antrean berikutnya:</div>
+            <div class="pw-upcoming">
+              ${Array.from({ length: Math.min(6, Math.max(0, s.ring.length - 3)) })
+                .map((_, idx) => {
+                  const p = s.ring[(s.spoolIndex + 3 + idx) % s.ring.length];
+                  return `<div class="pw-up-chip"><span>${escapeHtml(p.name)}</span><span>${eyeballSvg(11)}${p.buttonCost} ⏳${p.timeCost}</span></div>`;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <!-- BOARD 2: Personal 9x9 Quilt Puzzle Board -->
+          <div class="pw-panel">
+            <div class="pw-quilt-header">
+              <div>
+                <span class="pw-board-tag orange">Board 2 · Papan Puzzle Pribadi</span>
+                <div class="pw-quilt-title">🧵 Papan ${escapeHtml(viewer.name)} (9×9)</div>
+              </div>
               <div class="pw-quilt-tools">
                 ${
                   selectedPatch
@@ -634,70 +662,24 @@ export class PatchworkApp {
 
             ${
               isPlacingLeather
-                ? `<div class="pw-leather-banner">🪦 Kamu mendapatkan <b>Tambalan Nisan 1×1</b>! Klik salah satu petak kosong di papanmu (${viewer.pendingLeathers} tersisa).</div>`
+                ? `<div class="pw-leather-banner">${goldenPumpkinSvg(18)} Kamu dapat <b>Tambalan Labu Emas 1×1</b>! Klik petak kosong di papanmu (${viewer.pendingLeathers} tersisa).</div>`
                 : selectedPatch
-                  ? `<div class="status-banner" style="margin:0 0 8px">Arahkan kursor & klik petak di papan untuk menjahit <b>${escapeHtml(selectedPatch.name)}</b> (tekan <b>R</b> putar / <b>F</b> balik).</div>`
-                  : ''
+                  ? `<div class="status-banner" style="margin:0 0 8px">Arahkan & klik petak di papan untuk menjahit <b>${escapeHtml(selectedPatch.name)}</b> (<b>R</b> putar · <b>F</b> balik).</div>`
+                  : `<p class="lobby-section-note" style="margin:0 0 8px">${myTurn && s.phase === 'playing' ? 'Pilih salah satu kain di Board 1 lalu klik papan ini, atau klik <b>Maju</b>.' : `Menunggu <b>${escapeHtml(active.name)}</b> melangkah...`}</p>`
             }
 
             ${this.renderQuiltGrid(viewer, selectedPatch, isPlacingLeather, false)}
 
             <div class="pw-opponent-box">
-              <span>Papan ${escapeHtml(opponent.name)} (${countEmptySquares(opponent.grid)} petak kosong)</span>
+              <span>${pumpkinPawnSvg(opponent.seatIndex === 0 ? '#f97316' : '#9333ea', opponent.seatIndex === 0 ? '#7c2d12' : '#3b0764', 18)} Papan Lawan: <b>${escapeHtml(opponent.name)}</b> (${countEmptySquares(opponent.grid)} petak kosong)</span>
               ${this.renderQuiltGrid(opponent, null, false, true)}
             </div>
-          </div>
 
-          <!-- Right: Market Patches & Advance Action -->
-          <div class="pw-panel">
-            <div class="pw-quilt-header">
-              <div class="pw-quilt-title">🧺 3 Kain Berikutnya</div>
-              <button class="btn-gold btn-sm" data-pw="advance" ${myTurn && s.phase === 'playing' ? '' : 'disabled'}>
-                ⏩ Maju (+${Math.max(0, Math.min(TRACK_END, opponent.position + 1) - viewer.position)} mata)
-              </button>
-            </div>
-            <p class="lobby-section-note" style="margin-bottom:8px">
-              ${
-                myTurn && s.phase === 'playing'
-                  ? 'Pilih salah satu dari 3 kain di bawah lalu klik papan 9×9, atau klik <b>Maju</b> untuk mengumpulkan Mata Ajaib.'
-                  : `Menunggu <b>${escapeHtml(active.name)}</b> melangkah...`
-              }
-            </p>
-            <div class="pw-market-list">
-              ${available
-                .map(({ choiceIndex, patch }) => {
-                  const canAfford = viewer.buttons >= patch.buttonCost;
-                  const isSel = this.selectedChoice === choiceIndex;
-                  return `
-                    <button class="pw-patch-card ${isSel ? 'selected' : ''}" data-pw="pick-patch" data-choice="${choiceIndex}" ${myTurn && s.phase === 'playing' && canAfford ? '' : 'disabled'}>
-                      <span class="pw-patch-name">${escapeHtml(patch.name)}</span>
-                      ${this.renderMiniShape(patch)}
-                      <div class="pw-patch-costs">
-                        <span class="pw-cost-btn">👁️ ${patch.buttonCost}</span>
-                        <span class="pw-cost-time">⏳ ${patch.timeCost}</span>
-                        ${patch.buttonIncome > 0 ? `<span class="pw-cost-inc">+${patch.buttonIncome}</span>` : ''}
-                      </div>
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-
-            <div style="font-size:11px;font-weight:700;color:#64748b;margin-top:8px">Antrean Kain Berikutnya (${s.ring.length} tersisa):</div>
-            <div class="pw-upcoming">
-              ${Array.from({ length: Math.min(6, Math.max(0, s.ring.length - 3)) })
-                .map((_, idx) => {
-                  const p = s.ring[(s.spoolIndex + 3 + idx) % s.ring.length];
-                  return `<div class="pw-up-chip"><span>${escapeHtml(p.name)}</span><span>👁️${p.buttonCost} ⏳${p.timeCost}</span></div>`;
-                })
-                .join('')}
-            </div>
-
-            <div style="margin-top:12px;border-top:1px dashed rgba(30,41,82,0.14);padding-top:10px">
-              <div style="font-size:11px;font-weight:800;color:#92400e;margin-bottom:6px;text-transform:uppercase">Riwayat Terakhir</div>
-              <div style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto">
+            <div style="margin-top:10px;border-top:1px dashed rgba(88,28,135,0.2);padding-top:8px">
+              <div style="font-size:10.5px;font-weight:800;color:#6d28d9;margin-bottom:5px;text-transform:uppercase">Riwayat Terakhir</div>
+              <div style="display:flex;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto">
                 ${s.log
-                  .slice(0, 8)
+                  .slice(0, 6)
                   .map(
                     (l) =>
                       `<div class="log-item"><b style="color:${l.playerColor}">${escapeHtml(l.playerName)}</b> ${escapeHtml(l.text)}</div>`,
@@ -709,6 +691,90 @@ export class PatchworkApp {
         </section>
 
         ${s.phase === 'finished' && s.scores ? this.renderEndModal() : ''}
+      </div>
+    `;
+  }
+
+  private renderSpiralBoard(s: PatchworkState): string {
+    const swatches = ['#fef3c7', '#ffedd5', '#f3e8ff', '#ecfccb', '#fae8ff'];
+    const rects = SPIRAL_CELLS.map((cell) => {
+      if (cell.isPool) {
+        return `
+          <g>
+            <rect x="${cell.x + 2}" y="${cell.y + 2}" width="${cell.w - 4}" height="${cell.h - 4}" rx="12" fill="url(#pwPoolGrad)" stroke="#fde047" stroke-width="2.5"/>
+            <circle cx="${cell.cx - 26}" cy="${cell.cy - 18}" r="11" fill="#f8fafc" opacity="0.92"/>
+            <circle cx="${cell.cx - 26}" cy="${cell.cy - 18}" r="5.5" fill="#4f46e5"/>
+            <circle cx="${cell.cx + 28}" cy="${cell.cy + 14}" r="10" fill="#f8fafc" opacity="0.9"/>
+            <circle cx="${cell.cx + 28}" cy="${cell.cy + 14}" r="5" fill="#6366f1"/>
+            <circle cx="${cell.cx - 10}" cy="${cell.cy + 30}" r="8" fill="#f8fafc" opacity="0.85"/>
+            <circle cx="${cell.cx - 10}" cy="${cell.cy + 30}" r="4" fill="#312e81"/>
+            <text x="${cell.cx}" y="${cell.cy - 2}" text-anchor="middle" font-family="Cinzel, serif" font-size="16" font-weight="800" fill="#fef08a">FINISH</text>
+            <text x="${cell.cx}" y="${cell.cy + 15}" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="800" fill="#e0e7ff">PETAK 53</text>
+          </g>
+        `;
+      }
+
+      const isInc = BUTTON_TRIGGERS.includes(cell.pos);
+      const isLth = s.leatherTriggers.includes(cell.pos);
+      const bg = cell.pos === 0 ? '#fde68a' : isLth ? '#fdba74' : isInc ? '#ddd6fe' : swatches[cell.pos % swatches.length];
+      const stroke = isLth ? '#9a3412' : isInc ? '#6d28d9' : '#c084fc';
+
+      return `
+        <g>
+          <rect x="${cell.x + 1.5}" y="${cell.y + 1.5}" width="${cell.w - 3}" height="${cell.h - 3}" rx="6" fill="${bg}" stroke="${stroke}" stroke-width="${isInc || isLth ? 2 : 1.1}"/>
+          <text x="${cell.x + 5}" y="${cell.y + 11.5}" font-family="sans-serif" font-size="8.5" font-weight="800" fill="#4c1d95" opacity="0.72">${cell.pos}</text>
+          ${isInc ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 7})"><circle cx="9" cy="9" r="8" fill="#fff" stroke="#334155" stroke-width="1.2"/><circle cx="9" cy="9" r="4.2" fill="#4f46e5"/><circle cx="9" cy="9" r="2.2" fill="#0f172a"/><circle cx="7.5" cy="7.5" r="1.2" fill="#fff"/></g>` : ''}
+          ${isLth ? `<g transform="translate(${cell.cx - 9}, ${cell.cy - 7})"><ellipse cx="9" cy="10" rx="7.5" ry="6.5" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><line x1="9" y1="3.5" x2="10.5" y2="1" stroke="#78350f" stroke-width="2" stroke-linecap="round"/></g>` : ''}
+          ${cell.pos === 0 ? `<text x="${cell.cx}" y="${cell.y + cell.h - 6}" text-anchor="middle" font-family="sans-serif" font-size="7" font-weight="800" fill="#92400e">MULAI</text>` : ''}
+        </g>
+      `;
+    }).join('');
+
+    // Draw Pumpkin Tokens on top (offset cleanly if sharing a space; topSeat renders larger & higher!)
+    const tokens = [...s.players]
+      .sort((a, b) => (a.seatIndex === s.topSeat ? 1 : b.seatIndex === s.topSeat ? -1 : 0))
+      .map((p) => {
+        const cell = SPIRAL_CELLS.find((c) => c.pos === p.position) ?? SPIRAL_CELLS[0];
+        const shared = s.players[0].position === s.players[1].position;
+        const ox = shared ? (p.seatIndex === 0 ? -9 : 9) : 0;
+        const oy = shared ? (p.seatIndex === s.topSeat ? -6 : 6) : 2;
+        const fill = p.seatIndex === 0 ? '#f97316' : '#9333ea';
+        const stroke = p.seatIndex === 0 ? '#7c2d12' : '#3b0764';
+        const scale = shared && p.seatIndex === s.topSeat ? 1.1 : 0.96;
+        return `
+          <g transform="translate(${cell.cx + ox}, ${cell.cy + oy}) scale(${scale})">
+            <ellipse cx="0" cy="10" rx="10" ry="3.5" fill="rgba(0,0,0,0.28)"/>
+            <path d="M0,-8 C0,-12 3,-12 3.5,-9" stroke="#451a03" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            <ellipse cx="-4.5" cy="1" rx="5.5" ry="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <ellipse cx="4.5" cy="1" rx="5.5" ry="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <ellipse cx="0" cy="1.2" rx="5.2" ry="7.4" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+            <circle cx="-3" cy="-0.5" r="1.4" fill="#fef08a"/>
+            <circle cx="3" cy="-0.5" r="1.4" fill="#fef08a"/>
+          </g>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="pw-spiral-wrap">
+        <svg class="pw-spiral-svg" viewBox="0 0 416 426" role="img" aria-label="Papan Jalur Waktu Spiral 0 sampai 53">
+          <defs>
+            <linearGradient id="pwBoardBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4c1d95"/>
+              <stop offset="50%" stop-color="#581c87"/>
+              <stop offset="100%" stop-color="#7c2d12"/>
+            </linearGradient>
+            <radialGradient id="pwPoolGrad" cx="50%" cy="45%" r="65%">
+              <stop offset="0%" stop-color="#3730a3"/>
+              <stop offset="65%" stop-color="#1e1b4b"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </radialGradient>
+          </defs>
+          <rect width="416" height="426" fill="url(#pwBoardBg)"/>
+          ${rects}
+          ${tokens}
+          <text x="208" y="416" text-anchor="middle" font-family="Cinzel, serif" font-size="11" font-weight="800" fill="#fde68a" letter-spacing="3">PATCHWORK · HALLOWEEN EDITION</text>
+        </svg>
       </div>
     `;
   }
@@ -754,7 +820,8 @@ export class PatchworkApp {
         }
       }
     }
-    return `<div class="pw-grid ${mini ? 'pw-grid-mini' : ''}">${cellsHtml.join('')}</div>`;
+    const themeClass = player.seatIndex === 0 ? 'pw-grid-p1' : 'pw-grid-p2';
+    return `<div class="pw-grid ${themeClass} ${mini ? 'pw-grid-mini' : ''}">${cellsHtml.join('')}</div>`;
   }
 
   private renderMiniShape(patch: PatchDef): string {

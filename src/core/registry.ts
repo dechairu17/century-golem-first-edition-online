@@ -49,7 +49,7 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     categories: ['Strategi', 'Keluarga'],
     features: ['Bot AI (3 Level)', 'Online Realtime', 'Skor Fan', '136 Ubin'],
     accent: 'linear-gradient(135deg, #10b981 0%, #0ea5e9 55%, #6366f1 100%)',
-    coverImage: '/art/cover_mahjong.svg',
+    coverImage: '/art/cover_mahjong.jpg',
     route: '#/play/mahjong',
     onlineRoute: '#/play/mahjong/online/host',
   },

@@ -426,7 +426,7 @@ export class MahjongApp {
           <div class="hero-badge">Ubin Klasik Hong Kong · 4 Pemain</div>
           <h1 class="hero-title">MAHJONG 4P</h1>
           <div class="hero-subtitle">Boardgame Digital by dechairu</div>
-          <img src="/art/cover_mahjong.svg" alt="Mahjong 4 Pemain" style="width:min(360px,88vw);border-radius:16px;border:3px solid #fff;box-shadow:0 10px 26px rgba(6,78,59,0.28);margin-top:8px" />
+          <img src="/art/cover_mahjong.jpg" alt="Mahjong 4 Pemain" style="width:min(380px,90vw);border-radius:16px;border:3px solid #fde68a;box-shadow:0 12px 30px rgba(6,78,59,0.32);margin-top:8px" />
         </div>
 
         <div class="lobby-card">

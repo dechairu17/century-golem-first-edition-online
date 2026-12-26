@@ -405,7 +405,7 @@ export class PatchworkApp {
           <div class="hero-badge">Duel Puzzle Kain · 2 Pemain</div>
           <h1 class="hero-title">PATCHWORK</h1>
           <div class="hero-subtitle">Boardgame Digital by dechairu</div>
-          <img src="/art/cover_patchwork.svg" alt="Patchwork" style="width:min(360px,88vw);border-radius:16px;border:3px solid #fff;box-shadow:0 10px 26px rgba(30,41,82,0.22);margin-top:8px" />
+          <img src="/art/cover_patchwork.jpg" alt="Patchwork" style="width:min(360px,88vw);border-radius:16px;border:3px solid #fff;box-shadow:0 10px 26px rgba(30,41,82,0.22);margin-top:8px" />
         </div>
 
         <div class="lobby-card">

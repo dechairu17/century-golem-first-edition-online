@@ -33,7 +33,7 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     categories: ['Strategi', 'Keluarga'],
     features: ['Bot AI (3 Level)', 'Online Realtime', 'Putar & Balik', 'Pop-up Aksi'],
     accent: 'linear-gradient(135deg, #fbbf24 0%, #f472b6 50%, #38bdf8 100%)',
-    coverImage: '/art/cover_patchwork.svg',
+    coverImage: '/art/cover_patchwork.jpg',
     route: '#/play/patchwork',
     onlineRoute: '#/play/patchwork/online/host',
   },

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="woodBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6d59f"/>
+      <stop offset="50%" stop-color="#e3a86b"/>
+      <stop offset="100%" stop-color="#c27a44"/>
+    </linearGradient>
+    <linearGradient id="sunRay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="rgba(255,253,235,0.58)"/>
+      <stop offset="100%" stop-color="rgba(255,253,235,0)"/>
+    </linearGradient>
+    <radialGradient id="btnBlue" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="55%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#075985"/>
+    </radialGradient>
+    <radialGradient id="btnGold" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </radialGradient>
+    <pattern id="pDots" width="14" height="14" patternUnits="userSpaceOnUse">
+      <rect width="14" height="14" fill="#f472b6"/>
+      <circle cx="4" cy="4" r="2.2" fill="#fce7f3"/>
+      <circle cx="11" cy="11" r="2.2" fill="#fce7f3"/>
+    </pattern>
+    <pattern id="pStripes" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="12" height="12" fill="#f59e0b"/>
+      <rect width="5" height="12" fill="#fde68a"/>
+    </pattern>
+    <pattern id="pPlaid" width="18" height="18" patternUnits="userSpaceOnUse">
+      <rect width="18" height="18" fill="#10b981"/>
+      <rect y="6" width="18" height="4" fill="rgba(209,250,229,0.55)"/>
+      <rect x="6" width="4" height="18" fill="rgba(209,250,229,0.55)"/>
+    </pattern>
+    <pattern id="pCheck" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#38bdf8"/>
+      <rect width="8" height="8" fill="#e0f2fe"/>
+      <rect x="8" y="8" width="8" height="8" fill="#e0f2fe"/>
+    </pattern>
+    <pattern id="pDenim" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+      <rect width="10" height="10" fill="#4f46e5"/>
+      <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(199,210,254,0.38)" stroke-width="2"/>
+    </pattern>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#5c2d0c" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <!-- Warm sunlit wooden tabletop -->
+  <rect width="640" height="360" fill="url(#woodBg)"/>
+  <g opacity="0.2" stroke="#8a4718" stroke-width="2">
+    <line x1="0" y1="60" x2="640" y2="60"/>
+    <line x1="0" y1="128" x2="640" y2="128"/>
+    <line x1="0" y1="196" x2="640" y2="196"/>
+    <line x1="0" y1="264" x2="640" y2="264"/>
+    <line x1="0" y1="325" x2="640" y2="325"/>
+  </g>
+  <polygon points="0,0 380,0 160,360 0,360" fill="url(#sunRay)"/>
+
+  <!-- Tilted Quilt Board -->
+  <g transform="translate(300, 185) rotate(-7)" filter="url(#sh)">
+    <rect x="-152" y="-128" width="304" height="256" rx="18" fill="#fef3c7" stroke="#92400e" stroke-width="6"/>
+    <!-- Fabric Patches -->
+    <g stroke="#fffbeb" stroke-width="2.5" stroke-dasharray="6 4">
+      <rect x="-136" y="-112" width="118" height="72" rx="6" fill="url(#pDots)"/>
+      <rect x="-14" y="-112" width="150" height="62" rx="6" fill="url(#pPlaid)"/>
+      <rect x="-136" y="-36" width="84" height="148" rx="6" fill="url(#pStripes)"/>
+      <rect x="-48" y="-46" width="96" height="86" rx="6" fill="url(#pCheck)"/>
+      <rect x="52" y="-46" width="84" height="118" rx="6" fill="url(#pDenim)"/>
+      <rect x="-48" y="44" width="184" height="68" rx="6" fill="#fb7185"/>
+    </g>
+    <!-- Leather 1x1 patch -->
+    <rect x="54" y="54" width="52" height="50" rx="7" fill="#92400e" stroke="#fde68a" stroke-width="2.5" stroke-dasharray="5 3"/>
+    <!-- Subtle flower motif on coral patch -->
+    <circle cx="-12" cy="78" r="14" fill="#ffe4e6"/>
+    <circle cx="-12" cy="78" r="6" fill="#f59e0b"/>
+  </g>
+
+  <!-- Swirling cream thread -->
+  <path d="M98,270 C150,330 220,250 285,305 C330,340 430,325 505,270" fill="none" stroke="#fffbeb" stroke-width="3.5" stroke-linecap="round" opacity="0.88"/>
+
+  <!-- Wooden Thread Spool -->
+  <g transform="translate(102, 232) rotate(-18)" filter="url(#sh)">
+    <rect x="-24" y="-32" width="48" height="64" rx="4" fill="#0ea5e9"/>
+    <g stroke="#bae6fd" stroke-width="2" opacity="0.7">
+      <line x1="-24" y1="-22" x2="24" y2="-22"/>
+      <line x1="-24" y1="-10" x2="24" y2="-10"/>
+      <line x1="-24" y1="2" x2="24" y2="2"/>
+      <line x1="-24" y1="14" x2="24" y2="14"/>
+      <line x1="-24" y1="24" x2="24" y2="24"/>
+    </g>
+    <rect x="-32" y="-42" width="64" height="14" rx="6" fill="#b45309" stroke="#fde68a" stroke-width="1.5"/>
+    <rect x="-32" y="28" width="64" height="14" rx="6" fill="#92400e" stroke="#fde68a" stroke-width="1.5"/>
+  </g>
+
+  <!-- Shiny Blue & Gold Buttons -->
+  <g filter="url(#sh)">
+    <g transform="translate(532, 118)">
+      <circle r="30" fill="url(#btnBlue)" stroke="#e0f2fe" stroke-width="2.5"/>
+      <circle r="21" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
+      <circle cx="-6" cy="-6" r="3.4" fill="#0c4a6e"/>
+      <circle cx="6" cy="-6" r="3.4" fill="#0c4a6e"/>
+      <circle cx="-6" cy="6" r="3.4" fill="#0c4a6e"/>
+      <circle cx="6" cy="6" r="3.4" fill="#0c4a6e"/>
+    </g>
+    <g transform="translate(566, 198)">
+      <circle r="23" fill="url(#btnGold)" stroke="#fef9c3" stroke-width="2.2"/>
+      <circle r="15" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.8"/>
+      <circle cx="-4.5" cy="-4.5" r="2.8" fill="#78350f"/>
+      <circle cx="4.5" cy="-4.5" r="2.8" fill="#78350f"/>
+      <circle cx="-4.5" cy="4.5" r="2.8" fill="#78350f"/>
+      <circle cx="4.5" cy="4.5" r="2.8" fill="#78350f"/>
+    </g>
+    <g transform="translate(88, 92)">
+      <circle r="22" fill="url(#btnBlue)" stroke="#e0f2fe" stroke-width="2"/>
+      <circle cx="-4.5" cy="-4.5" r="2.6" fill="#0c4a6e"/>
+      <circle cx="4.5" cy="-4.5" r="2.6" fill="#0c4a6e"/>
+      <circle cx="-4.5" cy="4.5" r="2.6" fill="#0c4a6e"/>
+      <circle cx="4.5" cy="4.5" r="2.6" fill="#0c4a6e"/>
+    </g>
+    <g transform="translate(495, 290)">
+      <circle r="19" fill="url(#btnGold)" stroke="#fef9c3" stroke-width="2"/>
+      <circle cx="-4" cy="0" r="2.4" fill="#78350f"/>
+      <circle cx="4" cy="0" r="2.4" fill="#78350f"/>
+    </g>
+  </g>
+
+  <!-- Sparkling sunlight motes -->
+  <g fill="#fffbeb">
+    <circle cx="170" cy="52" r="4" opacity="0.85"/>
+    <circle cx="468" cy="54" r="3.5" opacity="0.8"/>
+    <circle cx="585" cy="272" r="4.5" opacity="0.75"/>
+    <circle cx="62" cy="162" r="3" opacity="0.8"/>
+  </g>
+</svg>

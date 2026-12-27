@@ -2016,7 +2016,7 @@ export class ArenaSemutApp {
               <button class="as-b-util" data-as="item" data-iid="heal" title="Madu Pulih (X)">🍯<small>X</small></button>
               <button class="as-b-util" data-as="clear-combo" title="Reset Combo (C)">↺<small>C</small></button>
               ${rightTiles.map((m) => `<button class="as-b-tile" data-as="combo-add" data-mid="${m.id}" title="${m.desc}"><span>${m.shortLabel}</span><small>${m.energyCost}</small></button>`).join('')}
-              <button class="as-b-fire-orb" id="as-fire-btn" title="Tahan untuk isi power lalu lepas! (Tekan P saat Amarah 100% untuk POW)">TEMBAK!</button>
+              <button class="as-b-fire-orb" id="as-fire-btn" data-as="pow" title="Amarah POW! Penuh 100% = klik / tekan P untuk aktifkan tembakan super! (Tembak: tahan SPASI atau tarik semut)"><span>POW</span><small>0%</small></button>
             </div>
           </section>
         </div>
@@ -2149,10 +2149,19 @@ export class ArenaSemutApp {
     });
     const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
     if (fBtn) {
-      fBtn.disabled = !can && !this.charging;
-      fBtn.classList.toggle('charging', isOwnTurn && (this.charging || this.draggingAim));
-      fBtn.classList.toggle('pow-ready', isOwnTurn && active.rage >= 100);
-      fBtn.innerHTML = !isOwnTurn ? 'TEMBAK!' : active.powActive ? 'POW!<br>TEMBAK' : active.rage >= 100 ? 'TEMBAK<br><small>(P=POW)</small>' : 'TEMBAK!';
+      const ragePct = isOwnTurn ? Math.max(0, Math.min(100, Math.round(active.rage))) : 0;
+      const powReady = isOwnTurn && active.rage >= 100;
+      fBtn.style.setProperty('--pow-pct', `${ragePct}%`);
+      fBtn.disabled = !can || !powReady;
+      fBtn.classList.toggle('pow-ready', powReady);
+      fBtn.classList.toggle('pow-active', isOwnTurn && active.powActive);
+      fBtn.innerHTML = !isOwnTurn
+        ? '<span>POW</span><small>—</small>'
+        : active.powActive
+          ? '<span>POW!</span><small>AKTIF</small>'
+          : powReady
+            ? '<span>POW!</span><small>SIAP</small>'
+            : `<span>POW</span><small>${ragePct}%</small>`;
     }
   }
 
@@ -2480,12 +2489,6 @@ export class ArenaSemutApp {
       });
     });
 
-    const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
-    if (fBtn) {
-      fBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.startCharging(); });
-      fBtn.addEventListener('pointerup', () => this.releaseShot());
-      fBtn.addEventListener('pointerleave', () => { if (this.charging) this.releaseShot(); });
-    }
     const wl = this.root.querySelector('#as-walk-left');
     wl?.addEventListener('pointerdown', () => this.keys.add('arrowleft'));
     wl?.addEventListener('pointerup', () => this.keys.delete('arrowleft'));

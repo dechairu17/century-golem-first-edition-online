@@ -2239,40 +2239,70 @@
 }
 
 .as-b-fire-orb {
+  --pow-pct: 0%;
   appearance: none;
+  position: relative;
   width: 58px;
   height: 58px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 28%, #fef08a 0%, #ea580c 52%, #7f1d1d 100%);
-  border: 3px solid #fde047;
-  color: #ffffff;
+  padding: 5px;
+  background: conic-gradient(#fde047 0%, #f97316 var(--pow-pct), #2a180d var(--pow-pct), #140b06 100%);
+  border: 2.5px solid #c9922c;
+  color: #fde68a;
   font-family: 'Baloo 2', sans-serif;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  box-shadow: 0 0 16px rgba(249, 115, 22, 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.as-b-fire-orb.charging {
-  transform: scale(0.93);
-  box-shadow: 0 0 26px rgba(253, 224, 71, 0.95);
+.as-b-fire-orb::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 28%, #5c3418 0%, #2a1408 70%, #140b06 100%);
+  border: 1.5px solid rgba(253, 224, 71, 0.45);
+  z-index: 0;
+}
+
+.as-b-fire-orb > * {
+  position: relative;
+  z-index: 1;
+}
+
+.as-b-fire-orb small {
+  font-size: 9px;
+  color: #fde047;
+  font-weight: 800;
 }
 
 .as-b-fire-orb.pow-ready {
-  background: radial-gradient(circle at 35% 28%, #ffffff 0%, #ec4899 50%, #701a75 100%);
+  background: conic-gradient(#fde047, #ec4899, #f97316, #fde047);
+  border-color: #fef08a;
+  box-shadow: 0 0 22px rgba(236, 72, 153, 0.85), 0 0 10px rgba(253, 224, 71, 0.75);
   animation: asPulse 0.85s infinite ease-in-out;
 }
 
+.as-b-fire-orb.pow-ready::before {
+  background: radial-gradient(circle at 35% 28%, #f472b6 0%, #9d174d 62%, #500724 100%);
+}
+
+.as-b-fire-orb.pow-active {
+  box-shadow: 0 0 28px rgba(253, 224, 71, 1), 0 0 14px rgba(236, 72, 153, 0.9);
+  border-color: #ffffff;
+}
+
 .as-b-fire-orb:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
+  opacity: 0.65;
+  cursor: default;
 }
 
 @media (max-width: 960px) {

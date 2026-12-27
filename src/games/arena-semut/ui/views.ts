@@ -87,6 +87,7 @@ export interface ViewState {
   arenaTab: 'local' | 'host' | 'join';
   selectedMap: MapId;
   localMode: '1v1-bot' | '1v1-local' | '2v2-bot';
+  expeditionAlly: 'solo' | 'bot';
   botDiff: BotDifficulty;
   hasAuth: boolean;
   onlineCode: string;
@@ -772,31 +773,39 @@ export function renderBag(s: ViewState): string {
   return windowShell('🎒 Karakter & Tas', body, s.profile, s.toast, s.toastErr);
 }
 
-// ==================== 5. NGARAI EKSPEDISI (5 BOSS STAGES) ====================
+// ==================== 5. NGARAI EKSPEDISI (PILIH BEBAS, TANPA TAHAP, BISA SOLO) ====================
 export function renderExpedition(s: ViewState): string {
   const bossIcon = (k: 'butterfly' | 'sage' | 'demon') => (k === 'butterfly' ? '🦋' : k === 'sage' ? '🌀' : '👹');
+  const diffLabel = (d: BotDifficulty) => (d === 'easy' ? 'Santai' : d === 'normal' ? 'Normal' : 'Menantang');
   const cards = EXPEDITION_STAGES.map((st) => {
-    const unlocked = st.stage <= s.profile.expeditionCleared + 1;
     const cleared = st.stage <= s.profile.expeditionCleared;
-    return `<div class="as-stage-card ${unlocked ? '' : 'locked'}">
+    return `<div class="as-stage-card">
       <div class="as-map-swatch ${st.mapId}" style="height:64px;border-radius:10px;border:2px solid #3b1e0a;margin-bottom:4px"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <span style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;color:#581c87">${st.name}</span>
-        ${cleared ? '<span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px">✓ Clear</span>' : ''}
+        <span style="background:${cleared ? '#dcfce7' : '#fef3c7'};color:${cleared ? '#15803d' : '#92400e'};font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px">${cleared ? '✓ Pernah Menang' : diffLabel(st.difficulty)}</span>
       </div>
       <div style="font-size:12px;font-weight:800;color:#3b1e0a">Boss: ${bossIcon(st.bossKind)} ${st.bossName} (${st.bossHp} HP)</div>
       <div style="font-size:11px;font-weight:700;color:#6b4b32">${st.desc}</div>
       <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;font-weight:800">
         <span>${currencyIcon('gold', 15)} +${st.rewardCoins}</span>
         <span>${currencyIcon('gem', 15)} +${st.rewardGems}</span>
+        <span style="color:#0284c7">+${st.rewardXp} EXP</span>
       </div>
-      <button class="as-btn-gold" data-as="start-boss" data-stage="${st.stage}" ${unlocked ? '' : 'disabled'}>
-        ${unlocked ? '⚔️ Tantang Boss!' : `Terkunci (Clear Tahap ${st.stage - 1})`}
+      <button class="as-btn-gold" data-as="start-boss" data-stage="${st.stage}">
+        ${s.expeditionAlly === 'solo' ? '🧍 Tantang Solo!' : '🤝 Tantang (+ Bot Kawan)'}
       </button>
     </div>`;
   }).join('');
   const header = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px 0;flex-wrap:wrap">
-    <div style="font-size:12.5px;font-weight:800;color:#573619">Kalahkan Boss sendirian bersama Bot, atau ajak teman beda layar secara <b>Co-op Online</b>!</div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:12.5px;font-weight:800;color:#573619">Pilih bebas arena mana saja (tanpa terkunci tahap)! 🛡️ <b>Peta anti-bolong</b> saat diserang.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <span style="font-size:11.5px;font-weight:800;color:#78350f">Mode Main:</span>
+        <button class="as-filter-chip ${s.expeditionAlly === 'solo' ? 'active' : ''}" data-as="exp-ally" data-val="solo">🧍 Solo (Sendiri)</button>
+        <button class="as-filter-chip ${s.expeditionAlly === 'bot' ? 'active' : ''}" data-as="exp-ally" data-val="bot">🤖 + Bot Kawan</button>
+      </div>
+    </div>
     <button class="as-btn-primary" data-as="open-coop">🤝 Co-op Online Bareng Teman</button>
   </div>`;
   return windowShell('👑 Ngarai Ekspedisi', `${header}<div class="as-stage-grid">${cards}</div>`, s.profile, s.toast, s.toastErr);

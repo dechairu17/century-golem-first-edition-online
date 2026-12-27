@@ -343,8 +343,15 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** Generate destructible terrain mask with scenic floating leaf/stone platforms */
-export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
+/**
+ * Generate terrain mask:
+ *   0 = empty air
+ *   1 = destructible soil/crust
+ *   2 = indestructible stone bedrock
+ * In Expedition mode (`indestructible = true`), the entire map is `2` (never gets holes!).
+ * In Normal mode (`indestructible = false`), only the top crust breaks while the stone core holds firm.
+ */
+export function generateMapMask(mapId: MapId, seed: number, indestructible = false): Uint8Array {
   const rng = mulberry32(seed);
   const mask = new Uint8Array(WORLD_W * WORLD_H);
   const phase1 = rng() * Math.PI * 2;
@@ -428,7 +435,10 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
     const ty = Math.max(360, Math.min(WORLD_H - 120, Math.floor(topY)));
     const by = Math.max(ty + 52, Math.min(WORLD_H - 22, Math.floor(bottomY)));
     for (let y = ty; y <= by; y++) {
-      mask[y * WORLD_W + x] = 1;
+      const depth = y - ty;
+      const distBot = by - y;
+      const isRock = indestructible || depth >= 64 || distBot <= 22;
+      mask[y * WORLD_W + x] = isRock ? 2 : 1;
     }
   }
 
@@ -443,7 +453,9 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
       const yTop = Math.max(180, Math.round(cy - arch));
       const yBot = Math.min(WORLD_H - 160, Math.round(cy + 10 + bottomTap));
       for (let y = yTop; y <= yBot; y++) {
-        mask[y * WORLD_W + x] = 1;
+        // Floating pads have a solid indestructible stone belly in normal mode too!
+        const isRock = indestructible || y >= yTop + 14;
+        mask[y * WORLD_W + x] = isRock ? 2 : 1;
       }
     }
   };
@@ -459,33 +471,38 @@ export function isSolid(mask: Uint8Array, x: number, y: number): boolean {
   const ix = Math.round(x);
   const iy = Math.round(y);
   if (ix < 0 || ix >= WORLD_W || iy < 0 || iy >= WORLD_H) return false;
-  return mask[iy * WORLD_W + ix] === 1;
+  return mask[iy * WORLD_W + ix] > 0;
 }
 
 export function findSurfaceY(mask: Uint8Array, x: number, startY = 80): number | null {
   const ix = Math.max(0, Math.min(WORLD_W - 1, Math.round(x)));
   for (let y = Math.max(0, Math.round(startY)); y < WORLD_H; y++) {
-    if (mask[y * WORLD_W + ix] === 1) return y;
+    if (mask[y * WORLD_W + ix] > 0) return y;
   }
   return null;
 }
 
-export function carveCrater(mask: Uint8Array, cx: number, cy: number, radius: number) {
+/** Carves only destructible soil cells (`1`). Indestructible bedrock (`2`) is never erased. */
+export function carveCrater(mask: Uint8Array, cx: number, cy: number, radius: number): number {
   const r2 = radius * radius;
   const minX = Math.max(0, Math.floor(cx - radius));
   const maxX = Math.min(WORLD_W - 1, Math.ceil(cx + radius));
   const minY = Math.max(0, Math.floor(cy - radius));
   const maxY = Math.min(WORLD_H - 1, Math.ceil(cy + radius));
+  let carved = 0;
 
   for (let y = minY; y <= maxY; y++) {
     const dy = y - cy;
     for (let x = minX; x <= maxX; x++) {
       const dx = x - cx;
-      if (dx * dx + dy * dy <= r2) {
-        mask[y * WORLD_W + x] = 0;
+      const idx = y * WORLD_W + x;
+      if (dx * dx + dy * dy <= r2 && mask[idx] === 1) {
+        mask[idx] = 0;
+        carved += 1;
       }
     }
   }
+  return carved;
 }
 
 export function launchVelocity(angleDeg: number, power: number, facing: 1 | -1): { vx: number; vy: number } {

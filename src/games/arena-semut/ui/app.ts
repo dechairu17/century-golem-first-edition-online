@@ -202,6 +202,7 @@ export class ArenaSemutApp {
   private arenaTab: 'local' | 'host' | 'join' = 'local';
   private selectedMap: MapId = 'meadow';
   private localMode: '1v1-bot' | '1v1-local' | '2v2-bot' = '1v1-bot';
+  private expeditionAlly: 'solo' | 'bot' = 'solo';
   private botDiff: BotDifficulty = 'normal';
   private activeStage: number | null = null;
 
@@ -222,6 +223,8 @@ export class ArenaSemutApp {
   private mask: Uint8Array = new Uint8Array(WORLD_W * WORLD_H);
   private terrainCanvas: HTMLCanvasElement;
   private terrainCtx: CanvasRenderingContext2D;
+  private bedrockCanvas: HTMLCanvasElement;
+  private bedrockCtx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private minimapCanvas: HTMLCanvasElement | null = null;
@@ -294,6 +297,10 @@ export class ArenaSemutApp {
     this.terrainCanvas.width = WORLD_W;
     this.terrainCanvas.height = WORLD_H;
     this.terrainCtx = this.terrainCanvas.getContext('2d')!;
+    this.bedrockCanvas = document.createElement('canvas');
+    this.bedrockCanvas.width = WORLD_W;
+    this.bedrockCanvas.height = WORLD_H;
+    this.bedrockCtx = this.bedrockCanvas.getContext('2d')!;
     this.initAmbientScenery(1337);
 
     // Preload all AI-painted battleground & Expedition maps
@@ -556,18 +563,18 @@ export class ArenaSemutApp {
     this.isOnline = false;
     this.isBossBattle = true;
     this.activeStage = stageNum;
-    const cfgs: AntConfig[] = [
-      this.makeMyAntConfig(),
-      { id: 'ally1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: 'normal', color: '#22c55e', hatColor: '#fef08a', weaponItem: 'bom_semangka', armorItem: 'rompi_kulit', hat: 'bandana', wing: 'none', pet: 'bee', forgeLevel: 2, atkBonus: 36, defBonus: 22, maxHp: 980 },
-      { id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, bossKind: stage.bossKind, botDifficulty: stage.difficulty, color: stage.bossColor, hatColor: stage.bossAccent, hat: 'crown', wing: 'fire', pet: 'none', forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp },
-    ];
+    const cfgs: AntConfig[] = [this.makeMyAntConfig()];
+    if (this.expeditionAlly === 'bot') {
+      cfgs.push({ id: 'ally1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: 'normal', color: '#22c55e', hatColor: '#fef08a', weaponItem: 'bom_semangka', armorItem: 'rompi_kulit', hat: 'bandana', wing: 'none', pet: 'bee', forgeLevel: 2, atkBonus: 36, defBonus: 22, maxHp: 980 });
+    }
+    cfgs.push({ id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, bossKind: stage.bossKind, botDifficulty: stage.difficulty, color: stage.bossColor, hatColor: stage.bossAccent, hat: 'crown', wing: 'fire', pet: 'none', forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp });
     this.initMatch(stage.mapId, Math.floor(Math.random() * 999999), cfgs);
   }
 
   private initMatch(mapId: MapId, seed: number, configs: AntConfig[]) {
     this.mapId = mapId;
     this.initAmbientScenery(seed);
-    this.mask = generateMapMask(mapId, seed);
+    this.mask = generateMapMask(mapId, seed, this.isBossBattle);
     this.paintTerrainBitmap(seed);
 
     const t0Count = configs.filter((c) => c.team === 0).length;
@@ -692,8 +699,11 @@ export class ArenaSemutApp {
   private paintTerrainBitmap(seed: number) {
     const meta = MAPS[this.mapId];
     const tctx = this.terrainCtx;
+    const bctx = this.bedrockCtx;
     const img = tctx.createImageData(WORLD_W, WORLD_H);
     const d = img.data;
+    const bImg = bctx.createImageData(WORLD_W, WORLD_H);
+    const bd = bImg.data;
     const parseHex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
     const topC = parseHex(meta.groundTop);
     const rimC = parseHex(meta.groundRim);
@@ -705,27 +715,41 @@ export class ArenaSemutApp {
       let depth = 0;
       for (let y = 0; y < WORLD_H; y++) {
         const idx = y * WORLD_W + x;
-        if (this.mask[idx] === 1) {
+        const val = this.mask[idx];
+        if (val > 0) {
           depth += 1;
           const p = idx * 4;
           const grain = (rng() - 0.5) * 14;
-          const c = depth <= 11 ? topC : depth <= 18 ? rimC : depth <= 95 ? midC : deepC;
-          const pebble = depth > 24 && Math.sin(x * 0.25 + y * 0.17) * Math.cos(y * 0.21 - x * 0.08) > 0.72 ? 14 : 0;
-          d[p] = Math.max(0, Math.min(255, c[0] + grain + pebble));
-          d[p + 1] = Math.max(0, Math.min(255, c[1] + grain + pebble));
-          d[p + 2] = Math.max(0, Math.min(255, c[2] + grain + pebble));
-          d[p + 3] = 255;
+          if (!this.isBossBattle && val === 2) {
+            // Indestructible chiseled slate-stone bedrock (visibly distinct from breakable dirt!)
+            const seamY = y % 20 === 0;
+            const seamX = (x + Math.floor(y / 20) * 18) % 36 === 0;
+            const isRim = this.mask[(y - 1) * WORLD_W + x] === 1 || this.mask[(y - 2) * WORLD_W + x] === 1;
+            const base = isRim ? [120, 130, 145] : seamY || seamX ? [38, 44, 56] : [68, 76, 92];
+            bd[p] = Math.max(0, Math.min(255, base[0] + grain * 0.7));
+            bd[p + 1] = Math.max(0, Math.min(255, base[1] + grain * 0.7));
+            bd[p + 2] = Math.max(0, Math.min(255, base[2] + grain * 0.7));
+            bd[p + 3] = 255;
+          } else {
+            const c = depth <= 11 ? topC : depth <= 18 ? rimC : depth <= 95 ? midC : deepC;
+            const pebble = depth > 24 && Math.sin(x * 0.25 + y * 0.17) * Math.cos(y * 0.21 - x * 0.08) > 0.72 ? 14 : 0;
+            d[p] = Math.max(0, Math.min(255, c[0] + grain + pebble));
+            d[p + 1] = Math.max(0, Math.min(255, c[1] + grain + pebble));
+            d[p + 2] = Math.max(0, Math.min(255, c[2] + grain + pebble));
+            d[p + 3] = 255;
+          }
         } else {
           depth = 0;
         }
       }
     }
     tctx.putImageData(img, 0, 0);
+    bctx.putImageData(bImg, 0, 0);
 
     tctx.save();
     for (let x = 14; x < WORLD_W - 14; x += 20 + Math.floor(rng() * 14)) {
       for (let y = 80; y < WORLD_H - 12; y++) {
-        if (this.mask[y * WORLD_W + x] === 1 && this.mask[(y - 1) * WORLD_W + x] === 0) {
+        if (this.mask[y * WORLD_W + x] > 0 && this.mask[(y - 1) * WORLD_W + x] === 0) {
           if (this.mapId === 'meadow') {
             tctx.strokeStyle = rng() > 0.45 ? '#22c55e' : '#15803d';
             tctx.lineWidth = 2.4;
@@ -1273,15 +1297,20 @@ export class ArenaSemutApp {
     const w = WEAPONS[p.weapon];
     const craterR = p.isPetOrb ? 18 : p.isPow ? w.craterRadius + 14 : w.craterRadius;
     const blastR = p.isPetOrb ? 50 : p.isPow ? w.blastRadius + 24 : w.blastRadius;
-    carveCrater(this.mask, p.x, p.y, craterR);
-    const tctx = this.terrainCtx;
-    tctx.save();
-    tctx.globalCompositeOperation = 'source-atop';
-    tctx.fillStyle = 'rgba(59, 30, 10, 0.52)';
-    tctx.beginPath(); tctx.arc(p.x, p.y, craterR + 6, 0, Math.PI * 2); tctx.fill();
-    tctx.globalCompositeOperation = 'destination-out';
-    tctx.beginPath(); tctx.arc(p.x, p.y, craterR, 0, Math.PI * 2); tctx.fill();
-    tctx.restore();
+    // Expedition maps are 100% indestructible! Normal matches only carve destructible crust (`1`), never bedrock (`2`).
+    if (!this.isBossBattle) {
+      const carved = carveCrater(this.mask, p.x, p.y, craterR);
+      if (carved > 0) {
+        const tctx = this.terrainCtx;
+        tctx.save();
+        tctx.globalCompositeOperation = 'source-atop';
+        tctx.fillStyle = 'rgba(59, 30, 10, 0.52)';
+        tctx.beginPath(); tctx.arc(p.x, p.y, craterR + 6, 0, Math.PI * 2); tctx.fill();
+        tctx.globalCompositeOperation = 'destination-out';
+        tctx.beginPath(); tctx.arc(p.x, p.y, craterR, 0, Math.PI * 2); tctx.fill();
+        tctx.restore();
+      }
+    }
 
     arenaSfx.boom(w.id === 'mortar' || p.isPow);
     this.shakeTimer = p.isPow ? 0.42 : 0.25;
@@ -1475,8 +1504,9 @@ export class ArenaSemutApp {
     ctx.fillStyle = this.mapId === 'mushroom' ? 'rgba(249,168,212,0.72)' : 'rgba(255,250,205,0.72)';
     for (const m of this.motes) { ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 0.85, 0, Math.PI * 2); ctx.fill(); }
 
-    // Destructible carved foreground islands
+    // Destructible carved foreground islands + indestructible stone bedrock layer
     ctx.drawImage(this.terrainCanvas, 0, 0);
+    ctx.drawImage(this.bedrockCanvas, 0, 0);
 
     const active = this.ants[this.activeSeat];
     // No trajectory arc or direction dots when pressing Space or idling — only on mouse slingshot drag!
@@ -1584,6 +1614,7 @@ export class ArenaSemutApp {
     mctx.fillStyle = 'rgba(20, 14, 10, 0.78)';
     mctx.fillRect(0, 0, mw, mh);
     mctx.drawImage(this.terrainCanvas, 0, 0, mw, mh);
+    mctx.drawImage(this.bedrockCanvas, 0, 0, mw, mh);
     for (const a of this.ants) {
       if (!a.alive) continue;
       const mx = (a.x / WORLD_W) * mw;
@@ -1855,7 +1886,7 @@ export class ArenaSemutApp {
       profile: this.profile, myName: this.myName, toast: this.toast, toastErr: this.toastErr, muted: isArenaMuted(),
       shopTab: this.shopTab, shopFilter: this.shopFilter, bagTab: this.bagTab, faceTab: this.faceTab, hubChatText: this.hubChatText,
       forgeTab: this.forgeTab, forgeTarget: this.forgeTarget, forgeStones: this.forgeStones, forgeLuck: this.forgeLuck, forgeProtect: this.forgeProtect,
-      arenaTab: this.arenaTab, selectedMap: this.selectedMap, localMode: this.localMode, botDiff: this.botDiff,
+      arenaTab: this.arenaTab, selectedMap: this.selectedMap, localMode: this.localMode, expeditionAlly: this.expeditionAlly, botDiff: this.botDiff,
       hasAuth: Boolean(this.auth.user), onlineCode: this.onlineCode, onlineMode: this.onlineMode, onlineStage: this.onlineStage, onlineRole: this.mp.role, onlineLobby: this.onlineLobby,
       joinCode: this.joinCode, netMsg: this.netMsg, netErr: this.netErr,
     };
@@ -2341,6 +2372,9 @@ export class ArenaSemutApp {
             if (this.isOnline && this.mp.role === 'host') this.syncOnlineLobby();
             this.render(); return;
           case 'start-local': this.startLocalMatch(); return;
+          case 'exp-ally':
+            this.expeditionAlly = (el.dataset.val === 'bot' ? 'bot' : 'solo');
+            this.render(); return;
           case 'start-boss': this.startExpeditionStage(Number(el.dataset.stage)); return;
           case 'rematch':
             if (this.isOnline) {

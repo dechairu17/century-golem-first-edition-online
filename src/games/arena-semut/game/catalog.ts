@@ -411,7 +411,7 @@ export const CHARM_ORDER: MaterialId[] = ['luck_15', 'luck_25', 'protect'];
 export const EXPEDITION_STAGES: ExpeditionStage[] = [
   {
     stage: 1,
-    name: 'Tahap 1: Istana Selir',
+    name: 'Istana Selir Kupu',
     bossName: 'Selir Kupu',
     bossKind: 'butterfly',
     bossAccent: '#fde047',
@@ -427,7 +427,7 @@ export const EXPEDITION_STAGES: ExpeditionStage[] = [
   },
   {
     stage: 2,
-    name: 'Tahap 2: Ngarai Ahli',
+    name: 'Ngarai Ahli',
     bossName: 'Master Ngarai Ahli',
     bossKind: 'sage',
     bossAccent: '#5eead4',
@@ -443,7 +443,7 @@ export const EXPEDITION_STAGES: ExpeditionStage[] = [
   },
   {
     stage: 3,
-    name: 'Tahap 3: Benteng Siluman',
+    name: 'Benteng Raja Siluman',
     bossName: 'Raja Siluman',
     bossKind: 'demon',
     bossAccent: '#f97316',
@@ -459,7 +459,7 @@ export const EXPEDITION_STAGES: ExpeditionStage[] = [
   },
   {
     stage: 4,
-    name: 'Tahap 4: Taman Ratu Kupu',
+    name: 'Taman Ratu Kupu',
     bossName: 'Permaisuri Kupu',
     bossKind: 'butterfly',
     bossAccent: '#f9a8d4',
@@ -475,7 +475,7 @@ export const EXPEDITION_STAGES: ExpeditionStage[] = [
   },
   {
     stage: 5,
-    name: 'Tahap 5: Tahta Raja Siluman',
+    name: 'Tahta Kaisar Siluman',
     bossName: 'Kaisar Siluman',
     bossKind: 'demon',
     bossAccent: '#fbbf24',

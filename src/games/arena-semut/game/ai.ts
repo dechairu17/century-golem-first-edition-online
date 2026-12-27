@@ -37,7 +37,7 @@ export function computeBotShot(
       let y = startY;
       let minDist = Infinity;
 
-      for (let step = 0; step < 150; step++) {
+      for (let step = 0; step < 170; step++) {
         vx += wind * WIND_ACCEL * dt;
         vy += GRAVITY * dt;
         x += vx * dt;

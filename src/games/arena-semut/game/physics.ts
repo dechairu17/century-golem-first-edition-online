@@ -1,10 +1,12 @@
 import type { AttackModeDef, AttackModeId, ItemDef, ItemId, MapId, WeaponDef, WeaponId } from './types';
 
-export const WORLD_W = 1200;
-export const WORLD_H = 680;
+export const VIEW_W = 1200;
+export const VIEW_H = 680;
+export const WORLD_W = 2160;
+export const WORLD_H = 880;
 export const GRAVITY = 460; // px/s^2
 export const WIND_ACCEL = 15; // gentle realistic wind curve (was 42!)
-export const MAX_LAUNCH_SPEED = 850; // px/s at 100% power
+export const MAX_LAUNCH_SPEED = 1040; // px/s at 100% power (scaled for wide 2160px world!)
 export const ANT_RADIUS = 16;
 
 // Classic 240 Energy Economy: walking & attack modes share one tactical pool
@@ -347,112 +349,108 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
   const mask = new Uint8Array(WORLD_W * WORLD_H);
   const phase1 = rng() * Math.PI * 2;
 
-  // Classic 2D battleground height silhouettes with clear open bottom chasms so the AI backdrop shines!
+  // Classic wide scrolling 2D battleground silhouettes (2160x880) with airy chasms!
+  const Y_OFF = 180;
   for (let x = 0; x < WORLD_W; x++) {
     const nx = x / WORLD_W;
-    if (nx < 0.04 || nx > 0.96) continue;
+    if (nx < 0.03 || nx > 0.97) continue;
 
     let topY = WORLD_H;
     let bottomY = WORLD_H;
 
     if (mapId === 'meadow') {
       if (nx > 0.38 && nx < 0.62) {
-        // Raised grassy mid-island with airy bottom arch
-        topY = 398 + Math.sin(nx * Math.PI * 6) * 14;
-        bottomY = topY + 120;
+        topY = 398 + Y_OFF + Math.sin(nx * Math.PI * 6) * 16;
+        bottomY = topY + 135;
       } else {
-        topY = 442 + Math.sin(nx * Math.PI * 4 + phase1) * 28;
-        bottomY = WORLD_H - 68;
+        topY = 442 + Y_OFF + Math.sin(nx * Math.PI * 4 + phase1) * 30;
+        bottomY = WORLD_H - 58;
       }
     } else if (mapId === 'canyon') {
-      // Dramatic twin sandstone cliff mesas + narrow rock pillar (classic desert chasm!)
       if (nx >= 0.31 && nx <= 0.69) {
-        if (Math.abs(nx - 0.5) < 0.065) {
-          topY = 415 + Math.cos(nx * Math.PI * 10) * 12;
-          bottomY = WORLD_H - 40;
-        } else {
-          continue; // wide glowing crystal chasm visible behind!
-        }
-      } else {
-        topY = 425 + Math.sin(nx * Math.PI * 6 + phase1) * 22;
-        bottomY = WORLD_H - 48;
-      }
-    } else if (mapId === 'exp_butterfly') {
-      // Graceful twin lotus balconies + airy floating blossom bridge in the center!
-      if (nx >= 0.34 && nx <= 0.66) {
-        if (Math.abs(nx - 0.5) < 0.11) {
-          topY = 392 + Math.cos((nx - 0.5) * Math.PI * 8) * 14;
-          bottomY = topY + 78;
-        } else {
-          continue;
-        }
-      } else {
-        topY = 432 + Math.sin(nx * Math.PI * 5 + phase1) * 18;
-        bottomY = topY + 132;
-      }
-    } else if (mapId === 'exp_sage') {
-      // Dramatic stepped jade canyon ledges with open waterfall chasms!
-      if (nx > 0.31 && nx < 0.365) continue;
-      if (nx > 0.635 && nx < 0.69) continue;
-      if (nx <= 0.31) {
-        topY = 438 + Math.sin(nx * Math.PI * 6 + phase1) * 16;
-        bottomY = WORLD_H - 44;
-      } else if (nx <= 0.635) {
-        topY = 374 + Math.cos(nx * Math.PI * 7) * 16;
-        bottomY = topY + 108;
-      } else {
-        topY = 412 + Math.sin(nx * Math.PI * 5 + phase1) * 14;
-        bottomY = WORLD_H - 44;
-      }
-    } else if (mapId === 'exp_demon') {
-      // Obsidian fortress twin bastions + raised central magma-arch altar!
-      if (nx >= 0.33 && nx <= 0.67) {
-        if (Math.abs(nx - 0.5) < 0.095) {
-          topY = 382 + Math.sin((nx - 0.5) * Math.PI * 12) * 10;
+        if (Math.abs(nx - 0.5) < 0.068) {
+          topY = 415 + Y_OFF + Math.cos(nx * Math.PI * 10) * 14;
           bottomY = WORLD_H - 36;
         } else {
           continue;
         }
       } else {
-        topY = 420 + Math.cos(nx * Math.PI * 8 + phase1) * 20;
+        topY = 425 + Y_OFF + Math.sin(nx * Math.PI * 6 + phase1) * 24;
+        bottomY = WORLD_H - 42;
+      }
+    } else if (mapId === 'exp_butterfly') {
+      if (nx >= 0.34 && nx <= 0.66) {
+        if (Math.abs(nx - 0.5) < 0.11) {
+          topY = 392 + Y_OFF + Math.cos((nx - 0.5) * Math.PI * 8) * 14;
+          bottomY = topY + 86;
+        } else {
+          continue;
+        }
+      } else {
+        topY = 432 + Y_OFF + Math.sin(nx * Math.PI * 5 + phase1) * 20;
+        bottomY = topY + 146;
+      }
+    } else if (mapId === 'exp_sage') {
+      if (nx > 0.31 && nx < 0.365) continue;
+      if (nx > 0.635 && nx < 0.69) continue;
+      if (nx <= 0.31) {
+        topY = 438 + Y_OFF + Math.sin(nx * Math.PI * 6 + phase1) * 18;
+        bottomY = WORLD_H - 38;
+      } else if (nx <= 0.635) {
+        topY = 374 + Y_OFF + Math.cos(nx * Math.PI * 7) * 18;
+        bottomY = topY + 118;
+      } else {
+        topY = 412 + Y_OFF + Math.sin(nx * Math.PI * 5 + phase1) * 16;
         bottomY = WORLD_H - 38;
       }
+    } else if (mapId === 'exp_demon') {
+      if (nx >= 0.33 && nx <= 0.67) {
+        if (Math.abs(nx - 0.5) < 0.095) {
+          topY = 382 + Y_OFF + Math.sin((nx - 0.5) * Math.PI * 12) * 12;
+          bottomY = WORLD_H - 32;
+        } else {
+          continue;
+        }
+      } else {
+        topY = 420 + Y_OFF + Math.cos(nx * Math.PI * 8 + phase1) * 22;
+        bottomY = WORLD_H - 34;
+      }
     } else {
-      // Balanced floating mushroom terraces
       const step = Math.floor(nx * 5);
       const heights = [455, 395, 355, 405, 458];
-      topY = heights[Math.min(4, step)] + Math.sin(nx * Math.PI * 10 + phase1) * 10;
-      bottomY = topY + 128;
+      topY = heights[Math.min(4, step)] + Y_OFF + Math.sin(nx * Math.PI * 10 + phase1) * 12;
+      bottomY = topY + 140;
       if (Math.abs(nx - 0.2) < 0.015 || Math.abs(nx - 0.8) < 0.015) {
         continue;
       }
     }
 
-    const ty = Math.max(240, Math.min(WORLD_H - 110, Math.floor(topY)));
-    const by = Math.max(ty + 46, Math.min(WORLD_H - 22, Math.floor(bottomY)));
+    const ty = Math.max(360, Math.min(WORLD_H - 120, Math.floor(topY)));
+    const by = Math.max(ty + 52, Math.min(WORLD_H - 22, Math.floor(bottomY)));
     for (let y = ty; y <= by; y++) {
       mask[y * WORLD_W + x] = 1;
     }
   }
 
-  // Add 2 rounded floating platforms for vertical micro-world cover!
+  // Add 3 spacious floating platforms distributed across the wide sky!
   const addFloatingPad = (cx: number, cy: number, halfW: number, thickness: number) => {
     for (let dx = -halfW; dx <= halfW; dx++) {
       const x = Math.round(cx + dx);
-      if (x < 20 || x >= WORLD_W - 20) continue;
+      if (x < 24 || x >= WORLD_W - 24) continue;
       const t = Math.abs(dx) / halfW;
-      const arch = Math.round((1 - t * t) * 7);
+      const arch = Math.round((1 - t * t) * 8);
       const bottomTap = Math.round((1 - t * t) * thickness);
-      const yTop = Math.max(120, Math.round(cy - arch));
-      const yBot = Math.min(WORLD_H - 120, Math.round(cy + 8 + bottomTap));
+      const yTop = Math.max(180, Math.round(cy - arch));
+      const yBot = Math.min(WORLD_H - 160, Math.round(cy + 10 + bottomTap));
       for (let y = yTop; y <= yBot; y++) {
         mask[y * WORLD_W + x] = 1;
       }
     }
   };
 
-  addFloatingPad(420 + Math.round((rng() - 0.5) * 40), 255 + Math.round(rng() * 32), 68, 18);
-  addFloatingPad(780 + Math.round((rng() - 0.5) * 40), 240 + Math.round(rng() * 36), 68, 18);
+  addFloatingPad(Math.round(WORLD_W * 0.27) + Math.round((rng() - 0.5) * 50), 400 + Math.round(rng() * 34), 86, 20);
+  addFloatingPad(Math.round(WORLD_W * 0.5) + Math.round((rng() - 0.5) * 60), 350 + Math.round(rng() * 36), 92, 22);
+  addFloatingPad(Math.round(WORLD_W * 0.73) + Math.round((rng() - 0.5) * 50), 392 + Math.round(rng() * 34), 86, 20);
 
   return mask;
 }

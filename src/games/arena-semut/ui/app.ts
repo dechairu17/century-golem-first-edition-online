@@ -31,6 +31,8 @@ import {
   WALK_STEP_PX,
   WEAPONS,
   WIND_ACCEL,
+  VIEW_H,
+  VIEW_W,
   WORLD_H,
   WORLD_W,
   carveCrater,
@@ -235,8 +237,15 @@ export class ArenaSemutApp {
   private matchResult: MatchResult | null = null;
 
   private phase: 'drop' | 'aim' | 'firing' | 'settling' | 'ended' = 'drop';
-  private dropTimer = 11;
+  private dropTimer = 14;
   private dropBroadcastAccum = 0;
+  private camX = 0;
+  private camY = 0;
+  private camManual = false;
+  private panDir: -1 | 0 | 1 = 0;
+  private panDrag = { active: false, startX: 0, startY: 0, startCamX: 0, startCamY: 0 };
+  private missionTimer = 0;
+  private missionBossName = '';
   private projectiles: Projectile[] = [];
   private shotQueue: Array<{ shot: ShotCommand; delay: number; angleOffset?: number; isPetOrb?: boolean }> = [];
   private particles: Particle[] = [];
@@ -561,25 +570,25 @@ export class ArenaSemutApp {
 
     const t0Count = configs.filter((c) => c.team === 0).length;
     const t1Count = configs.filter((c) => c.team === 1).length;
-    const t0Map: Record<number, number[]> = { 1: [190], 2: [155, 280], 3: [110, 200, 315], 4: [105, 190, 285, 355] };
-    const t1Map: Record<number, number[]> = { 1: [1010], 2: [915, 1040], 3: [885, 1005, 1090], 4: [855, 920, 1010, 1090] };
-    const team0Xs = t0Map[Math.min(4, Math.max(1, t0Count))] ?? [190];
-    const team1Xs = t1Map[Math.min(4, Math.max(1, t1Count))] ?? [1010];
+    const t0Map: Record<number, number[]> = { 1: [300], 2: [230, 520], 3: [185, 345, 555], 4: [170, 295, 505, 615] };
+    const t1Map: Record<number, number[]> = { 1: [1860], 2: [1640, 1930], 3: [1605, 1815, 1975], 4: [1545, 1655, 1865, 1990] };
+    const team0Xs = t0Map[Math.min(4, Math.max(1, t0Count))] ?? [300];
+    const team1Xs = t1Map[Math.min(4, Math.max(1, t1Count))] ?? [1860];
     let t0i = 0;
     let t1i = 0;
 
     this.ants = configs.map((c, idx) => {
       let x = c.team === 0 ? team0Xs[t0i++] : team1Xs[t1i++];
-      let sy = findSurfaceY(this.mask, x, 320);
+      let sy = findSurfaceY(this.mask, x, 500);
       if (sy === null) {
-        for (let off = 8; off <= 120; off += 8) {
-          const left = findSurfaceY(this.mask, x - off, 320);
+        for (let off = 8; off <= 160; off += 8) {
+          const left = findSurfaceY(this.mask, x - off, 500);
           if (left !== null) { x -= off; sy = left; break; }
-          const right = findSurfaceY(this.mask, x + off, 320);
+          const right = findSurfaceY(this.mask, x + off, 500);
           if (right !== null) { x += off; sy = right; break; }
         }
       }
-      sy = sy ?? 340;
+      sy = sy ?? 580;
       const wItem: WeaponItemId = c.weaponItem ?? 'ketapel_kayu';
       const defaultArchetype = WEAPON_CATALOG[wItem]?.archetype ?? 'bazooka';
       const maxHp = c.maxHp ?? 1000;
@@ -603,7 +612,7 @@ export class ArenaSemutApp {
         defBonus: c.defBonus ?? 10,
         seatIndex: idx,
         x,
-        y: c.isBoss ? sy : 58,
+        y: c.isBoss ? sy : 140,
         vx: 0,
         vy: 0,
         walking: false,
@@ -641,8 +650,17 @@ export class ArenaSemutApp {
     this.lastPortraitKey = '';
     this.chatLog = [{ sender: 'Sistem', text: '🪂 Terjun payung! Tekan A/D atau ◀/▶ pilih tempat mendarat!', color: '#fde047' }];
     this.phase = 'drop';
-    this.dropTimer = 11.5;
+    this.dropTimer = 14;
     this.dropBroadcastAccum = 0;
+    this.camManual = false;
+    this.panDir = 0;
+    this.panDrag.active = false;
+    const myStart = this.getViewerAnt() ?? this.ants[0];
+    this.camX = this.clampCamX((myStart?.x ?? 300) - VIEW_W / 2);
+    this.camY = 0;
+    const boss = this.ants.find((a) => a.isBoss);
+    this.missionBossName = boss?.name ?? '';
+    this.missionTimer = boss ? 6.5 : 0;
     this.matchResult = null;
     this.projectiles = [];
     this.shotQueue = [];
@@ -909,7 +927,7 @@ export class ArenaSemutApp {
       shooter.attackCombo = [];
       shooter.attackMode = 'normal';
     }
-    this.phase = 'firing'; this.charging = false; this.draggingAim = false; this.shotQueue = [];
+    this.phase = 'firing'; this.charging = false; this.draggingAim = false; this.camManual = false; this.shotQueue = [];
     if (shot.isPow) {
       for (const angOff of [-6, 0, 6]) this.shotQueue.push({ shot, delay: 0.06, angleOffset: angOff });
     } else if (shot.isTeleport) {
@@ -964,6 +982,15 @@ export class ArenaSemutApp {
       if (m.y > WORLD_H) m.y = 40;
     }
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.missionTimer > 0) {
+      this.missionTimer = Math.max(0, this.missionTimer - dt);
+      if (this.missionTimer === 0) this.root.querySelector('#as-mission-card')?.remove();
+    }
+    if (this.panDir !== 0) {
+      this.camManual = true;
+      this.camX = this.clampCamX(this.camX + this.panDir * 760 * dt);
+    }
+    this.updateCamera(dt);
 
     // === PHASE DROP: Slow strategic parachute landing at match start! ===
     if (this.phase === 'drop') {
@@ -990,8 +1017,8 @@ export class ArenaSemutApp {
           a.facing = steer > 0 ? 1 : -1;
           a.x = Math.max(48, Math.min(WORLD_W - 48, a.x + steer * 145 * dt));
         }
-        // Slow, strategic fall speed (48 px/s default, gentle 115 px/s when intentionally holding Down/S)
-        const fallSpeed = fast ? 115 : 48;
+        // Slow, strategic fall speed (52 px/s default, gentle 120 px/s when intentionally holding Down/S)
+        const fallSpeed = fast ? 120 : 52;
         const prevY = a.y;
         a.y += fallSpeed * dt;
         // Check terrain touch
@@ -1006,18 +1033,18 @@ export class ArenaSemutApp {
           a.squash = 0.72;
           this.spawnBurst(a.x, a.y, '#fde68a', 7);
           arenaSfx.powerup();
-        } else if (a.y >= 492) {
+        } else if (a.y >= 695) {
           // Safety nudge if player hovered over an open chasm during drop-in
           let safeX = a.x;
           let safeY: number | null = null;
-          for (let off = 12; off <= 280; off += 12) {
-            const ly = findSurfaceY(this.mask, a.x - off, 300);
+          for (let off = 12; off <= 380; off += 12) {
+            const ly = findSurfaceY(this.mask, a.x - off, 500);
             if (ly !== null) { safeX = a.x - off; safeY = ly; break; }
-            const ry = findSurfaceY(this.mask, a.x + off, 300);
+            const ry = findSurfaceY(this.mask, a.x + off, 500);
             if (ry !== null) { safeX = a.x + off; safeY = ry; break; }
           }
           a.x = safeX;
-          a.y = safeY ?? 410;
+          a.y = safeY ?? 590;
           a.vy = 0;
           a.dropping = false;
           a.squash = 0.7;
@@ -1032,19 +1059,20 @@ export class ArenaSemutApp {
       if (!anyDropping || this.dropTimer <= 0) {
         for (const a of this.ants) {
           if (!a.alive || !a.dropping) continue;
-          let safeY = findSurfaceY(this.mask, a.x, Math.max(200, a.y));
+          let safeY = findSurfaceY(this.mask, a.x, Math.max(460, a.y));
           let safeX = a.x;
           if (safeY === null) {
-            for (let off = 12; off <= 280; off += 12) {
-              const ly = findSurfaceY(this.mask, a.x - off, 300);
+            for (let off = 12; off <= 380; off += 12) {
+              const ly = findSurfaceY(this.mask, a.x - off, 500);
               if (ly !== null) { safeX = a.x - off; safeY = ly; break; }
-              const ry = findSurfaceY(this.mask, a.x + off, 300);
+              const ry = findSurfaceY(this.mask, a.x + off, 500);
               if (ry !== null) { safeX = a.x + off; safeY = ry; break; }
             }
           }
-          a.x = safeX; a.y = safeY ?? 410; a.vy = 0; a.dropping = false;
+          a.x = safeX; a.y = safeY ?? 590; a.vy = 0; a.dropping = false;
         }
         this.phase = 'aim';
+        this.camManual = false;
         this.turnTimer = 30;
         this.pushChatLog('Sistem', 'Semua mendarat! Pilih combo di kanan lalu tahan SPASI!', '#fde047');
         if (this.isOnline && this.mp.role === 'host') {
@@ -1362,13 +1390,47 @@ export class ArenaSemutApp {
     while (!this.ants[next].alive && guard < this.ants.length) { next = (next + 1) % this.ants.length; guard++; }
     this.activeSeat = next; this.turnNumber += 1;
     this.wind = Number(((Math.random() - 0.5) * 4.4).toFixed(1));
-    this.turnTimer = 30; this.phase = 'aim'; this.walkDistAccum = 0; this.botThinkTimer = 0.95;
+    this.turnTimer = 30; this.phase = 'aim'; this.camManual = false; this.walkDistAccum = 0; this.botThinkTimer = 0.95;
     const a = this.ants[next];
     a.energy = a.maxEnergy; a.attackMode = 'normal'; a.attackCombo = []; a.usedItems = []; a.teleportActive = false; a.powActive = false;
     if (this.isOnline && this.mp.role === 'host') {
       this.mp.send({ type: 'TURN_SYNC', activeSeat: this.activeSeat, wind: this.wind, turnNumber: this.turnNumber, ants: this.ants });
     }
     this.syncHudDom();
+  }
+
+  private clampCamX(x: number): number {
+    return Math.max(0, Math.min(Math.max(0, WORLD_W - VIEW_W), x));
+  }
+
+  private clampCamY(y: number): number {
+    return Math.max(0, Math.min(Math.max(0, WORLD_H - VIEW_H), y));
+  }
+
+  private updateCamera(dt: number) {
+    if (this.camManual || this.panDrag.active) return;
+    let targetX = this.camX;
+    let targetY = this.camY;
+    if (this.phase === 'firing' && this.projectiles.length > 0) {
+      const p = this.projectiles[0];
+      targetX = p.x - VIEW_W / 2;
+      targetY = p.y - VIEW_H * 0.48;
+    } else if (this.phase === 'drop') {
+      const focus = this.getViewerAnt() ?? this.ants[0];
+      if (focus) {
+        targetX = focus.x - VIEW_W / 2;
+        targetY = focus.y - VIEW_H * 0.42;
+      }
+    } else {
+      const act = this.ants[this.activeSeat];
+      if (act) {
+        targetX = act.x - VIEW_W / 2;
+        targetY = act.y - VIEW_H * 0.62;
+      }
+    }
+    const alpha = 1 - Math.exp(-5.4 * dt);
+    this.camX = this.clampCamX(this.camX + (this.clampCamX(targetX) - this.camX) * alpha);
+    this.camY = this.clampCamY(this.camY + (this.clampCamY(targetY) - this.camY) * alpha);
   }
 
   // ==================== MICRO-WORLD CANVAS RENDER ====================
@@ -1383,15 +1445,25 @@ export class ArenaSemutApp {
       ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
     }
 
-    // Draw AI-painted battleground backdrop (cover-scaled cleanly across the whole canvas!)
+    // Parallax AI-painted backdrop (moves gently as camera pans the 2160x880 world!)
     const bgImg = this.mapBgImages[this.mapId];
+    const maxCamX = Math.max(1, WORLD_W - VIEW_W);
+    const maxCamY = Math.max(1, WORLD_H - VIEW_H);
+    const bgW = VIEW_W * 1.48;
+    const bgH = VIEW_H * 1.18;
+    const bgX = -(this.camX / maxCamX) * (bgW - VIEW_W);
+    const bgY = -(this.camY / maxCamY) * (bgH - VIEW_H);
     if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-      ctx.drawImage(bgImg, 0, 0, WORLD_W, WORLD_H);
+      ctx.drawImage(bgImg, bgX, bgY, bgW, bgH);
     } else {
-      const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+      const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
       sky.addColorStop(0, meta.skyTop); sky.addColorStop(0.55, meta.skyMid); sky.addColorStop(1, meta.skyBottom);
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
+
+    // World-space camera transform!
+    ctx.save();
+    ctx.translate(-Math.round(this.camX), -Math.round(this.camY));
 
     // Subtle atmospheric pollen motes drifting gently with the wind
     ctx.fillStyle = this.mapId === 'mushroom' ? 'rgba(249,168,212,0.72)' : 'rgba(255,250,205,0.72)';
@@ -1465,8 +1537,8 @@ export class ArenaSemutApp {
     const blade = (bx: number, by: number, tx: number, ty: number, w: number, col: string) => {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx + (tx - bx) * 0.3, (by + ty) * 0.55, tx, ty); ctx.quadraticCurveTo(bx + (tx - bx) * 0.5 + w * 0.6, (by + ty) * 0.55, bx + w, by); ctx.closePath(); ctx.fill();
     };
-    blade(-8, WORLD_H + 10, 38, 430, 32, fg1); blade(22, WORLD_H + 10, 92, 515, 22, fg2);
-    blade(WORLD_W + 8, WORLD_H + 10, WORLD_W - 42, 420, 34, fg1); blade(WORLD_W - 22, WORLD_H + 10, WORLD_W - 96, 510, 22, fg2);
+    blade(-8, WORLD_H + 10, 44, 610, 38, fg1); blade(28, WORLD_H + 10, 108, 700, 26, fg2);
+    blade(WORLD_W + 8, WORLD_H + 10, WORLD_W - 48, 600, 40, fg1); blade(WORLD_W - 28, WORLD_H + 10, WORLD_W - 112, 695, 26, fg2);
 
     for (const pt of this.particles) {
       ctx.save();
@@ -1492,7 +1564,8 @@ export class ArenaSemutApp {
       ctx.font = '800 22px "Baloo 2", sans-serif'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 4.5;
       ctx.strokeText(ft.text, ft.x, ft.y); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
     }
-    ctx.globalAlpha = 1; ctx.restore();
+    ctx.globalAlpha = 1; ctx.restore(); // end world transform
+    ctx.restore(); // end shake transform
     this.drawMinimap();
   }
 
@@ -1502,7 +1575,7 @@ export class ArenaSemutApp {
     const mw = this.minimapCanvas.width;
     const mh = this.minimapCanvas.height;
     mctx.clearRect(0, 0, mw, mh);
-    mctx.fillStyle = 'rgba(20, 14, 10, 0.72)';
+    mctx.fillStyle = 'rgba(20, 14, 10, 0.78)';
     mctx.fillRect(0, 0, mw, mh);
     mctx.drawImage(this.terrainCanvas, 0, 0, mw, mh);
     for (const a of this.ants) {
@@ -1510,8 +1583,18 @@ export class ArenaSemutApp {
       const mx = (a.x / WORLD_W) * mw;
       const my = (a.y / WORLD_H) * mh;
       mctx.fillStyle = a.seatIndex === this.activeSeat ? '#fde047' : a.team === 0 ? '#ef4444' : '#38bdf8';
-      mctx.beginPath(); mctx.arc(mx, my - 2, a.isBoss ? 4.5 : 3.2, 0, Math.PI * 2); mctx.fill();
+      mctx.beginPath(); mctx.arc(mx, my - 2, a.isBoss ? 4.4 : 3.1, 0, Math.PI * 2); mctx.fill();
     }
+    // Bright camera viewport rectangle (click/drag minimap to jump anywhere!)
+    const vx = (this.camX / WORLD_W) * mw;
+    const vy = (this.camY / WORLD_H) * mh;
+    const vw = (VIEW_W / WORLD_W) * mw;
+    const vh = (VIEW_H / WORLD_H) * mh;
+    mctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    mctx.fillRect(vx, vy, vw, vh);
+    mctx.strokeStyle = '#fde047';
+    mctx.lineWidth = 2;
+    mctx.strokeRect(vx + 0.5, vy + 0.5, vw - 1, vh - 1);
   }
 
   private drawChibiAnt(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
@@ -1774,11 +1857,11 @@ export class ArenaSemutApp {
       <div class="as-battle-page">
         <div class="as-battle-frame">
           <div class="as-b-stage">
-            <canvas class="as-b-canvas" id="as-canvas" width="${WORLD_W}" height="${WORLD_H}"></canvas>
+            <canvas class="as-b-canvas" id="as-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
 
             <!-- Top Overlay: Minimap | Team HP + Timer Orb | Portrait & Icons -->
             <div class="as-b-top">
-              <canvas class="as-b-minimap" id="as-minimap" width="132" height="70"></canvas>
+              <canvas class="as-b-minimap" id="as-minimap" width="176" height="72" title="Klik/geser minimap untuk mengintip seluruh map!"></canvas>
               <div class="as-b-teams">
                 <div class="as-b-team-group">${team0.map(pill).join('')}</div>
                 <div class="as-b-timer" id="as-timer-el">${Math.ceil(this.turnTimer)}</div>
@@ -1797,6 +1880,15 @@ export class ArenaSemutApp {
             </div>
 
             <div class="as-b-turn-toast" id="as-banner-el">Giliran: ${active ? esc(active.name) : ''}</div>
+            <button class="as-b-focus-btn" id="as-focus-btn" title="Kembalikan kamera ke semut aktif">🎯 Fokus</button>
+            <button class="as-b-pan-btn as-b-pan-left" id="as-pan-left" title="Geser kamera kiri">◀</button>
+            <button class="as-b-pan-btn as-b-pan-right" id="as-pan-right" title="Geser kamera kanan">▶</button>
+
+            ${this.missionTimer > 0 && this.missionBossName ? `<div class="as-b-mission-card" id="as-mission-card">
+              <button class="as-b-mission-close" id="as-mission-close">✕</button>
+              <div class="as-b-mission-col"><h4>Syarat menang</h4><p>▶ Mengalahkan <b>${esc(this.missionBossName)}</b></p></div>
+              <div class="as-b-mission-col"><h4>Syarat kalah</h4><p>▶ Semua semut dikalahkan</p></div>
+            </div>` : ''}
 
             <!-- Bottom-left translucent chat overlay -->
             <div class="as-b-chat-overlay">
@@ -1990,7 +2082,10 @@ export class ArenaSemutApp {
     if (!this.canvas) return null;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return { x: ((e.clientX - rect.left) / rect.width) * WORLD_W, y: ((e.clientY - rect.top) / rect.height) * WORLD_H };
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * VIEW_W + this.camX,
+      y: ((e.clientY - rect.top) / rect.height) * VIEW_H + this.camY,
+    };
   }
 
   private bindCanvas() {
@@ -2000,15 +2095,27 @@ export class ArenaSemutApp {
     this.minimapCtx = this.minimapCanvas?.getContext('2d') ?? null;
     if (this.canvas) {
       this.canvas.addEventListener('pointerdown', (e) => {
-        if (!this.isMyControl()) return;
         const pt = this.canvasToWorld(e); const active = this.ants[this.activeSeat];
-        if (!pt || !active) return;
-        if (Math.hypot(pt.x - active.x, pt.y - (active.y - 18)) <= 120) {
+        if (!pt) return;
+        if (this.isMyControl() && active && Math.hypot(pt.x - active.x, pt.y - (active.y - 18)) <= 105) {
           this.draggingAim = true; this.chargePower = 12; active.expr = 'aim';
           this.canvas?.setPointerCapture?.(e.pointerId); e.preventDefault(); this.syncHudDom();
+        } else {
+          // Pan the wide 2160x880 map by dragging anywhere else!
+          this.panDrag = { active: true, startX: e.clientX, startY: e.clientY, startCamX: this.camX, startCamY: this.camY };
+          this.camManual = true;
+          this.canvas?.setPointerCapture?.(e.pointerId);
         }
       });
       this.canvas.addEventListener('pointermove', (e) => {
+        if (this.panDrag.active && this.canvas) {
+          const rect = this.canvas.getBoundingClientRect();
+          const sx = rect.width > 0 ? VIEW_W / rect.width : 1;
+          const sy = rect.height > 0 ? VIEW_H / rect.height : 1;
+          this.camX = this.clampCamX(this.panDrag.startCamX - (e.clientX - this.panDrag.startX) * sx);
+          this.camY = this.clampCamY(this.panDrag.startCamY - (e.clientY - this.panDrag.startY) * sy);
+          return;
+        }
         if (!this.draggingAim || !this.isMyControl()) return;
         const pt = this.canvasToWorld(e); const active = this.ants[this.activeSeat];
         if (!pt || !active) return;
@@ -2017,13 +2124,40 @@ export class ArenaSemutApp {
         this.syncHudDom();
       });
       const endDrag = (e: PointerEvent) => {
+        if (this.panDrag.active) {
+          this.panDrag.active = false;
+          try { this.canvas?.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+          return;
+        }
         if (!this.draggingAim) return;
         try { this.canvas?.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
         if (this.chargePower >= 14) this.releaseShot();
         else { this.draggingAim = false; this.chargePower = 0; const active = this.ants[this.activeSeat]; if (active) active.expr = 'idle'; this.syncHudDom(); }
       };
       this.canvas.addEventListener('pointerup', endDrag);
-      this.canvas.addEventListener('pointercancel', () => { this.draggingAim = false; this.chargePower = 0; this.syncHudDom(); });
+      this.canvas.addEventListener('pointercancel', () => { this.panDrag.active = false; this.draggingAim = false; this.chargePower = 0; this.syncHudDom(); });
+      this.canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        this.camManual = true;
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.camX = this.clampCamX(this.camX + e.deltaX * 1.1);
+        else if (e.shiftKey) this.camY = this.clampCamY(this.camY + e.deltaY * 0.8);
+        else this.camX = this.clampCamX(this.camX + e.deltaY * 1.1);
+      }, { passive: false });
+    }
+    if (this.minimapCanvas) {
+      let mmDrag = false;
+      const jumpTo = (e: PointerEvent) => {
+        if (!this.minimapCanvas) return;
+        const rect = this.minimapCanvas.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        this.camManual = true;
+        this.camX = this.clampCamX(nx * WORLD_W - VIEW_W / 2);
+        this.camY = this.clampCamY(ny * WORLD_H - VIEW_H / 2);
+      };
+      this.minimapCanvas.addEventListener('pointerdown', (e) => { mmDrag = true; this.minimapCanvas?.setPointerCapture?.(e.pointerId); jumpTo(e); });
+      this.minimapCanvas.addEventListener('pointermove', (e) => { if (mmDrag) jumpTo(e); });
+      this.minimapCanvas.addEventListener('pointerup', (e) => { mmDrag = false; try { this.minimapCanvas?.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ } });
     }
     this.syncHudDom();
   }
@@ -2279,6 +2413,20 @@ export class ArenaSemutApp {
     wr?.addEventListener('pointerdown', () => this.keys.add('arrowright'));
     wr?.addEventListener('pointerup', () => this.keys.delete('arrowright'));
     wr?.addEventListener('pointerleave', () => this.keys.delete('arrowright'));
+
+    const pLeft = this.root.querySelector('#as-pan-left');
+    pLeft?.addEventListener('pointerdown', () => { this.panDir = -1; });
+    pLeft?.addEventListener('pointerup', () => { this.panDir = 0; });
+    pLeft?.addEventListener('pointerleave', () => { this.panDir = 0; });
+    const pRight = this.root.querySelector('#as-pan-right');
+    pRight?.addEventListener('pointerdown', () => { this.panDir = 1; });
+    pRight?.addEventListener('pointerup', () => { this.panDir = 0; });
+    pRight?.addEventListener('pointerleave', () => { this.panDir = 0; });
+    this.root.querySelector('#as-focus-btn')?.addEventListener('click', () => { this.camManual = false; });
+    this.root.querySelector('#as-mission-close')?.addEventListener('click', () => {
+      this.missionTimer = 0;
+      this.root.querySelector('#as-mission-card')?.remove();
+    });
 
     if (this.screen === 'game') this.bindCanvas();
   }

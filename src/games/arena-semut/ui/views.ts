@@ -766,15 +766,17 @@ export function renderBag(s: ViewState): string {
 
 // ==================== 5. NGARAI EKSPEDISI (5 BOSS STAGES) ====================
 export function renderExpedition(s: ViewState): string {
+  const bossIcon = (k: 'butterfly' | 'sage' | 'demon') => (k === 'butterfly' ? '🦋' : k === 'sage' ? '🌀' : '👹');
   const cards = EXPEDITION_STAGES.map((st) => {
     const unlocked = st.stage <= s.profile.expeditionCleared + 1;
     const cleared = st.stage <= s.profile.expeditionCleared;
     return `<div class="as-stage-card ${unlocked ? '' : 'locked'}">
+      <div class="as-map-swatch ${st.mapId}" style="height:64px;border-radius:10px;border:2px solid #3b1e0a;margin-bottom:4px"></div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;color:#581c87">${st.name}</span>
         ${cleared ? '<span style="background:#dcfce7;color:#15803d;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px">✓ Clear</span>' : ''}
       </div>
-      <div style="font-size:12px;font-weight:800;color:#3b1e0a">Boss: 👑 ${st.bossName} (${st.bossHp} HP)</div>
+      <div style="font-size:12px;font-weight:800;color:#3b1e0a">Boss: ${bossIcon(st.bossKind)} ${st.bossName} (${st.bossHp} HP)</div>
       <div style="font-size:11px;font-weight:700;color:#6b4b32">${st.desc}</div>
       <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;font-weight:800">
         <span>${currencyIcon('gold', 15)} +${st.rewardCoins}</span>

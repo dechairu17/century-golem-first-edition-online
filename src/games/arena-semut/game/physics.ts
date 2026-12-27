@@ -280,7 +280,54 @@ export const MAPS: Record<MapId, MapMeta> = {
     hillNear: '#8b5cf6',
     badgeColor: '#8b5cf6',
   },
+  exp_butterfly: {
+    id: 'exp_butterfly',
+    name: 'Istana Selir Kupu',
+    desc: 'Balkon teratai berkabut merah muda di atas jurang kelopak sakura.',
+    skyTop: '#f472b6',
+    skyMid: '#fbcfe8',
+    skyBottom: '#fef3c7',
+    groundTop: '#86efac',
+    groundRim: '#15803d',
+    groundFill: '#be185d',
+    groundDeep: '#500724',
+    hillFar: '#f9a8d4',
+    hillNear: '#f472b6',
+    badgeColor: '#ec4899',
+  },
+  exp_sage: {
+    id: 'exp_sage',
+    name: 'Ngarai Ahli',
+    desc: 'Tebing batu giok bertingkat dengan jurang air terjun mistis!',
+    skyTop: '#0284c7',
+    skyMid: '#67e8f9',
+    skyBottom: '#fef9c3',
+    groundTop: '#2dd4bf',
+    groundRim: '#0f766e',
+    groundFill: '#475569',
+    groundDeep: '#1e293b',
+    hillFar: '#99f6e4',
+    hillNear: '#14b8a6',
+    badgeColor: '#0f766e',
+  },
+  exp_demon: {
+    id: 'exp_demon',
+    name: 'Benteng Siluman',
+    desc: 'Bastion obsidian di atas jurang lava gerhana yang membara!',
+    skyTop: '#4c0519',
+    skyMid: '#9f1239',
+    skyBottom: '#fb923c',
+    groundTop: '#f97316',
+    groundRim: '#b91c1c',
+    groundFill: '#3b1d2a',
+    groundDeep: '#140910',
+    hillFar: '#7f1d1d',
+    hillNear: '#9a3412',
+    badgeColor: '#dc2626',
+  },
 };
+
+export const PVP_MAP_IDS: MapId[] = ['meadow', 'canyon', 'mushroom'];
 
 /** Deterministic seeded PRNG for identical online map generation */
 export function mulberry32(seed: number): () => number {
@@ -329,6 +376,46 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
       } else {
         topY = 425 + Math.sin(nx * Math.PI * 6 + phase1) * 22;
         bottomY = WORLD_H - 48;
+      }
+    } else if (mapId === 'exp_butterfly') {
+      // Graceful twin lotus balconies + airy floating blossom bridge in the center!
+      if (nx >= 0.34 && nx <= 0.66) {
+        if (Math.abs(nx - 0.5) < 0.11) {
+          topY = 392 + Math.cos((nx - 0.5) * Math.PI * 8) * 14;
+          bottomY = topY + 78;
+        } else {
+          continue;
+        }
+      } else {
+        topY = 432 + Math.sin(nx * Math.PI * 5 + phase1) * 18;
+        bottomY = topY + 132;
+      }
+    } else if (mapId === 'exp_sage') {
+      // Dramatic stepped jade canyon ledges with open waterfall chasms!
+      if (nx > 0.31 && nx < 0.365) continue;
+      if (nx > 0.635 && nx < 0.69) continue;
+      if (nx <= 0.31) {
+        topY = 438 + Math.sin(nx * Math.PI * 6 + phase1) * 16;
+        bottomY = WORLD_H - 44;
+      } else if (nx <= 0.635) {
+        topY = 374 + Math.cos(nx * Math.PI * 7) * 16;
+        bottomY = topY + 108;
+      } else {
+        topY = 412 + Math.sin(nx * Math.PI * 5 + phase1) * 14;
+        bottomY = WORLD_H - 44;
+      }
+    } else if (mapId === 'exp_demon') {
+      // Obsidian fortress twin bastions + raised central magma-arch altar!
+      if (nx >= 0.33 && nx <= 0.67) {
+        if (Math.abs(nx - 0.5) < 0.095) {
+          topY = 382 + Math.sin((nx - 0.5) * Math.PI * 12) * 10;
+          bottomY = WORLD_H - 36;
+        } else {
+          continue;
+        }
+      } else {
+        topY = 420 + Math.cos(nx * Math.PI * 8 + phase1) * 20;
+        bottomY = WORLD_H - 38;
       }
     } else {
       // Balanced floating mushroom terraces

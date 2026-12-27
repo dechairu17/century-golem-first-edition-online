@@ -1167,9 +1167,12 @@
   height: 40px;
   border-bottom: 2px solid #3b1e0a;
 }
-.as-map-swatch.meadow { background: linear-gradient(180deg, #2cb0f6 0%, #baf0fd 62%, #4ade80 63%, #16a34a 100%); }
-.as-map-swatch.canyon { background: linear-gradient(180deg, #f97316 0%, #fde68a 60%, #c2410c 61%, #7c2d12 100%); }
-.as-map-swatch.mushroom { background: linear-gradient(180deg, #6366f1 0%, #fbcfe8 60%, #2dd4bf 61%, #6d28d9 100%); }
+.as-map-swatch.meadow { background: url('/art/as_map_meadow.jpg') center/cover no-repeat, linear-gradient(180deg, #2cb0f6 0%, #baf0fd 62%, #4ade80 63%, #16a34a 100%); }
+.as-map-swatch.canyon { background: url('/art/as_map_canyon.jpg') center/cover no-repeat, linear-gradient(180deg, #f97316 0%, #fde68a 60%, #c2410c 61%, #7c2d12 100%); }
+.as-map-swatch.mushroom { background: url('/art/as_map_mushroom.jpg') center/cover no-repeat, linear-gradient(180deg, #6366f1 0%, #fbcfe8 60%, #2dd4bf 61%, #6d28d9 100%); }
+.as-map-swatch.exp_butterfly { background: url('/art/as_map_exp_butterfly.jpg') center/cover no-repeat, linear-gradient(180deg, #f472b6 0%, #fbcfe8 60%, #86efac 61%, #be185d 100%); }
+.as-map-swatch.exp_sage { background: url('/art/as_map_exp_sage.jpg') center/cover no-repeat, linear-gradient(180deg, #0284c7 0%, #67e8f9 60%, #2dd4bf 61%, #1e293b 100%); }
+.as-map-swatch.exp_demon { background: url('/art/as_map_exp_demon.jpg') center/cover no-repeat, linear-gradient(180deg, #4c0519 0%, #9f1239 60%, #f97316 61%, #140910 100%); }
 
 .as-map-meta { padding: 7px 9px; }
 .as-map-name { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 13.5px; }

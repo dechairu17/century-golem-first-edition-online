@@ -109,6 +109,13 @@ import {
   type ViewState,
 } from './views';
 import { renderAntHeroSvg } from './sprites';
+import {
+  bossEmoji,
+  drawCustomProjectile,
+  drawExpeditionBoss,
+  drawParachute,
+  getBurstTheme,
+} from './effects';
 
 interface Projectile {
   x: number;
@@ -117,6 +124,8 @@ interface Projectile {
   vy: number;
   ownerId: string;
   weapon: WeaponId;
+  weaponItem?: WeaponItemId;
+  bossKind?: import('../game/types').BossKind;
   dmgMultiplier: number;
   isTeleport: boolean;
   isSub: boolean;
@@ -137,6 +146,18 @@ interface Particle {
   size: number;
   color: string;
   gravity: number;
+  shape?: 'dot' | 'petal' | 'spark' | 'seed';
+  rot?: number;
+}
+
+interface Shockwave {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  life: number;
+  maxLife: number;
+  color: string;
 }
 
 interface FloatingText {
@@ -213,10 +234,13 @@ export class ArenaSemutApp {
   private isBossBattle = false;
   private matchResult: MatchResult | null = null;
 
-  private phase: 'aim' | 'firing' | 'settling' | 'ended' = 'aim';
+  private phase: 'drop' | 'aim' | 'firing' | 'settling' | 'ended' = 'drop';
+  private dropTimer = 11;
+  private dropBroadcastAccum = 0;
   private projectiles: Projectile[] = [];
   private shotQueue: Array<{ shot: ShotCommand; delay: number; angleOffset?: number; isPetOrb?: boolean }> = [];
   private particles: Particle[] = [];
+  private shockwaves: Shockwave[] = [];
   private floatTexts: FloatingText[] = [];
   private motes: Array<{ x: number; y: number; r: number; speed: number; phase: number }> = [];
   private clouds: Array<{ x: number; y: number; scale: number; speed: number }> = [];
@@ -261,8 +285,8 @@ export class ArenaSemutApp {
     this.terrainCtx = this.terrainCanvas.getContext('2d')!;
     this.initAmbientScenery(1337);
 
-    // Preload AI-painted battleground maps
-    (['meadow', 'canyon', 'mushroom'] as MapId[]).forEach((m) => {
+    // Preload all AI-painted battleground & Expedition maps
+    (['meadow', 'canyon', 'mushroom', 'exp_butterfly', 'exp_sage', 'exp_demon'] as MapId[]).forEach((m) => {
       const img = new Image();
       img.src = `/art/as_map_${m}.jpg`;
       this.mapBgImages[m] = img;
@@ -347,6 +371,7 @@ export class ArenaSemutApp {
             loc.attackMode = 'normal';
             loc.usedItems = [];
             loc.teleportActive = false;
+            loc.dropping = false;
           }
         }
         this.checkMatchEnd();
@@ -523,7 +548,7 @@ export class ArenaSemutApp {
     const cfgs: AntConfig[] = [
       this.makeMyAntConfig(),
       { id: 'ally1', name: 'Bot Kawan', team: 0, isBot: true, botDifficulty: 'normal', color: '#22c55e', hatColor: '#fef08a', weaponItem: 'bom_semangka', armorItem: 'rompi_kulit', hat: 'bandana', wing: 'none', pet: 'bee', forgeLevel: 2, atkBonus: 36, defBonus: 22, maxHp: 980 },
-      { id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, botDifficulty: stage.difficulty, color: stage.bossColor, hatColor: '#fde047', hat: 'crown', wing: 'fire', pet: 'none', forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp },
+      { id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, bossKind: stage.bossKind, botDifficulty: stage.difficulty, color: stage.bossColor, hatColor: stage.bossAccent, hat: 'crown', wing: 'fire', pet: 'none', forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp },
     ];
     this.initMatch(stage.mapId, Math.floor(Math.random() * 999999), cfgs);
   }
@@ -578,7 +603,7 @@ export class ArenaSemutApp {
         defBonus: c.defBonus ?? 10,
         seatIndex: idx,
         x,
-        y: sy,
+        y: c.isBoss ? sy : 58,
         vx: 0,
         vy: 0,
         walking: false,
@@ -597,6 +622,7 @@ export class ArenaSemutApp {
         attackCombo: [],
         lastPower: null,
         lastAngle: null,
+        dropping: !c.isBoss,
         usedItems: [],
         teleportActive: false,
         hurtTimer: 0,
@@ -613,12 +639,15 @@ export class ArenaSemutApp {
     this.wind = Number(((mulberry32(seed + 7)() - 0.5) * 4.4).toFixed(1));
     this.turnTimer = 30;
     this.lastPortraitKey = '';
-    this.chatLog = [{ sender: 'Sistem', text: 'Pertempuran dimulai! Pilih combo serangan di kanan bawah.', color: '#fde047' }];
-    this.phase = 'aim';
+    this.chatLog = [{ sender: 'Sistem', text: '🪂 Terjun payung! Tekan A/D atau ◀/▶ pilih tempat mendarat!', color: '#fde047' }];
+    this.phase = 'drop';
+    this.dropTimer = 11.5;
+    this.dropBroadcastAccum = 0;
     this.matchResult = null;
     this.projectiles = [];
     this.shotQueue = [];
     this.particles = [];
+    this.shockwaves = [];
     this.floatTexts = [];
     this.charging = false;
     this.draggingAim = false;
@@ -696,9 +725,16 @@ export class ArenaSemutApp {
             tctx.fillRect(x - 1.8, y - 7, 3.6, 8);
             tctx.fillStyle = rng() > 0.5 ? '#ec4899' : '#a855f7';
             tctx.beginPath(); tctx.arc(x, y - 7, 6, Math.PI, 0); tctx.closePath(); tctx.fill();
-          } else if (this.mapId === 'canyon') {
-            tctx.fillStyle = rng() > 0.5 ? '#d97706' : '#92400e';
+          } else if (this.mapId === 'canyon' || this.mapId === 'exp_demon') {
+            tctx.fillStyle = this.mapId === 'exp_demon' ? (rng() > 0.5 ? '#f97316' : '#581c87') : (rng() > 0.5 ? '#d97706' : '#92400e');
             tctx.beginPath(); tctx.ellipse(x, y + 1, 4.5 + rng() * 3, 2.8, 0, 0, Math.PI * 2); tctx.fill();
+          } else if (this.mapId === 'exp_butterfly') {
+            tctx.fillStyle = rng() > 0.5 ? '#f9a8d4' : '#fde047';
+            tctx.beginPath(); tctx.arc(x, y - 3, 3.6, 0, Math.PI * 2); tctx.fill();
+            tctx.fillStyle = '#fff1f2'; tctx.beginPath(); tctx.arc(x, y - 3, 1.4, 0, Math.PI * 2); tctx.fill();
+          } else if (this.mapId === 'exp_sage') {
+            tctx.fillStyle = rng() > 0.5 ? '#5eead4' : '#0f766e';
+            tctx.fillRect(x - 1.5, y - 9, 3, 10);
           }
           y += 45;
         }
@@ -810,6 +846,8 @@ export class ArenaSemutApp {
     const shot: ShotCommand = {
       playerId: active.id, x: active.x, y: active.y, facing: active.facing, angle: Math.round(active.angle), power,
       weapon: active.weapon,
+      weaponItem: active.weaponItem,
+      bossKind: active.bossKind,
       attackMode: active.powActive || active.teleportActive ? 'normal' : (active.attackCombo[0] ?? 'normal'),
       attackCombo: active.powActive || active.teleportActive ? [] : [...active.attackCombo],
       isTeleport: active.teleportActive, isPow: active.powActive, forgeLevel: active.forgeLevel, atkBonus: active.atkBonus,
@@ -902,6 +940,8 @@ export class ArenaSemutApp {
     this.projectiles.push({
       x: shot.x + shot.facing * (isPetOrb ? -14 : 18), y: shot.y - (isPetOrb ? 38 : 22), vx, vy,
       ownerId: shot.playerId, weapon: shot.weapon,
+      weaponItem: shot.weaponItem,
+      bossKind: shot.bossKind,
       dmgMultiplier: modeMul * gearAtkMul * (1 + shot.forgeLevel * 0.05),
       isTeleport: shot.isTeleport, isSub: false, isPow: shot.isPow, isPetOrb, hasSplit: false, age: 0, trail: [],
     });
@@ -924,6 +964,100 @@ export class ArenaSemutApp {
       if (m.y > WORLD_H) m.y = 40;
     }
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+
+    // === PHASE DROP: Slow strategic parachute landing at match start! ===
+    if (this.phase === 'drop') {
+      this.dropTimer = Math.max(0, this.dropTimer - dt);
+      this.dropBroadcastAccum += dt;
+      const myViewer = this.getViewerAnt();
+      let anyDropping = false;
+      for (const a of this.ants) {
+        if (!a.alive || !a.dropping) continue;
+        anyDropping = true;
+        const canSteer = this.isOnline ? a.id === this.myPlayerId : !a.isBot;
+        let steer = 0;
+        let fast = false;
+        if (canSteer && myViewer && a.id === myViewer.id) {
+          if (this.keys.has('arrowleft') || this.keys.has('a')) steer -= 1;
+          if (this.keys.has('arrowright') || this.keys.has('d')) steer += 1;
+          fast = this.keys.has('arrowdown') || this.keys.has('s');
+        } else if (a.isBot) {
+          // Bots drift softly over safe ground near their own lane
+          const checkBelow = findSurfaceY(this.mask, a.x, Math.max(200, a.y));
+          if (checkBelow === null) steer = a.x < WORLD_W / 2 ? -1 : 1;
+        }
+        if (steer !== 0) {
+          a.facing = steer > 0 ? 1 : -1;
+          a.x = Math.max(48, Math.min(WORLD_W - 48, a.x + steer * 145 * dt));
+        }
+        // Slow, strategic fall speed (48 px/s default, gentle 115 px/s when intentionally holding Down/S)
+        const fallSpeed = fast ? 115 : 48;
+        const prevY = a.y;
+        a.y += fallSpeed * dt;
+        // Check terrain touch
+        let landedY: number | null = null;
+        for (let sy = Math.floor(prevY); sy <= Math.ceil(a.y + 1); sy++) {
+          if (isSolid(this.mask, a.x, sy)) { landedY = sy; break; }
+        }
+        if (landedY !== null) {
+          a.y = landedY;
+          a.vy = 0;
+          a.dropping = false;
+          a.squash = 0.72;
+          this.spawnBurst(a.x, a.y, '#fde68a', 7);
+          arenaSfx.powerup();
+        } else if (a.y >= 492) {
+          // Safety nudge if player hovered over an open chasm during drop-in
+          let safeX = a.x;
+          let safeY: number | null = null;
+          for (let off = 12; off <= 280; off += 12) {
+            const ly = findSurfaceY(this.mask, a.x - off, 300);
+            if (ly !== null) { safeX = a.x - off; safeY = ly; break; }
+            const ry = findSurfaceY(this.mask, a.x + off, 300);
+            if (ry !== null) { safeX = a.x + off; safeY = ry; break; }
+          }
+          a.x = safeX;
+          a.y = safeY ?? 410;
+          a.vy = 0;
+          a.dropping = false;
+          a.squash = 0.7;
+          this.spawnBurst(a.x, a.y, '#fde68a', 7);
+        }
+        if (this.isOnline && canSteer && this.dropBroadcastAccum >= 0.1) {
+          this.mp.send({ type: 'MOVE_UPDATE', playerId: a.id, x: a.x, y: a.y, facing: a.facing, angle: a.angle, energy: a.energy });
+        }
+      }
+      if (this.dropBroadcastAccum >= 0.1) this.dropBroadcastAccum = 0;
+
+      if (!anyDropping || this.dropTimer <= 0) {
+        for (const a of this.ants) {
+          if (!a.alive || !a.dropping) continue;
+          let safeY = findSurfaceY(this.mask, a.x, Math.max(200, a.y));
+          let safeX = a.x;
+          if (safeY === null) {
+            for (let off = 12; off <= 280; off += 12) {
+              const ly = findSurfaceY(this.mask, a.x - off, 300);
+              if (ly !== null) { safeX = a.x - off; safeY = ly; break; }
+              const ry = findSurfaceY(this.mask, a.x + off, 300);
+              if (ry !== null) { safeX = a.x + off; safeY = ry; break; }
+            }
+          }
+          a.x = safeX; a.y = safeY ?? 410; a.vy = 0; a.dropping = false;
+        }
+        this.phase = 'aim';
+        this.turnTimer = 30;
+        this.pushChatLog('Sistem', 'Semua mendarat! Pilih combo di kanan lalu tahan SPASI!', '#fde047');
+        if (this.isOnline && this.mp.role === 'host') {
+          this.mp.send({ type: 'TURN_SYNC', activeSeat: this.activeSeat, wind: this.wind, turnNumber: this.turnNumber, ants: this.ants });
+        }
+      }
+      this.syncHudDom();
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i]; pt.life -= dt; pt.vy += pt.gravity * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+      return;
+    }
 
     let anyAirborne = false;
     for (const a of this.ants) {
@@ -1005,7 +1139,8 @@ export class ArenaSemutApp {
             if (usePow) active.rage = 0;
             const shot: ShotCommand = {
               playerId: active.id, x: active.x, y: active.y, facing: plan.facing, angle: plan.angle, power: plan.power,
-              weapon: active.weapon, attackMode: usePow ? 'normal' : active.attackMode,
+              weapon: active.weapon, weaponItem: active.isBoss ? undefined : active.weaponItem, bossKind: active.bossKind,
+              attackMode: usePow ? 'normal' : active.attackMode,
               isTeleport: false, isPow: usePow, forgeLevel: active.forgeLevel, atkBonus: active.atkBonus, petBonus: active.pet !== 'none',
             };
             this.executeShotLocal(shot);
@@ -1067,8 +1202,16 @@ export class ArenaSemutApp {
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
-      pt.life -= dt; pt.vy += pt.gravity * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      pt.life -= dt; pt.vy += pt.gravity * dt;
+      if (pt.shape === 'petal') { pt.vx += Math.sin(pt.life * 8 + (pt.rot ?? 0)) * 32 * dt; pt.rot = (pt.rot ?? 0) + dt * 4; }
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+      if (sw.life <= 0) this.shockwaves.splice(i, 1);
     }
     for (let i = this.floatTexts.length - 1; i >= 0; i--) {
       const ft = this.floatTexts[i];
@@ -1113,7 +1256,7 @@ export class ArenaSemutApp {
     arenaSfx.boom(w.id === 'mortar' || p.isPow);
     this.shakeTimer = p.isPow ? 0.42 : 0.25;
     this.shakeMag = p.isPow ? 12 : w.id === 'mortar' ? 9 : 6;
-    this.spawnBurst(p.x, p.y, p.isPow ? '#ec4899' : p.isPetOrb ? '#38bdf8' : w.color, p.isPow ? 38 : 20);
+    this.spawnThemedBurst(p, blastR);
 
     const shooter = this.ants.find((x) => x.id === p.ownerId);
     for (const a of this.ants) {
@@ -1140,6 +1283,28 @@ export class ArenaSemutApp {
           this.spawnFloat(a.x, a.y - 62, 'KO! 💥', '#fb7185'); arenaSfx.ko();
         }
       }
+    }
+  }
+
+  private spawnThemedBurst(p: Projectile, blastR: number) {
+    const theme = getBurstTheme(p);
+    this.shockwaves.push({ x: p.x, y: p.y, r: 8, maxR: blastR * 1.12, life: 0.36, maxLife: 0.36, color: theme.ringColor });
+    for (let i = 0; i < theme.count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 65 + Math.random() * 245;
+      const size = theme.sizeMin + Math.random() * (theme.sizeMax - theme.sizeMin);
+      this.particles.push({
+        x: p.x, y: p.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (theme.shape === 'petal' ? 35 : 70),
+        life: 0.4 + Math.random() * 0.52,
+        maxLife: 0.92,
+        size,
+        color: theme.colors[i % theme.colors.length],
+        gravity: theme.gravity,
+        shape: theme.shape,
+        rot: Math.random() * Math.PI * 2,
+      });
     }
   }
 
@@ -1252,39 +1417,74 @@ export class ArenaSemutApp {
       ctx.fillStyle = '#fde047'; ctx.fillText(`${Math.round(active.angle)}° · ${Math.round(pwr)}%`, active.x, active.y - 79);
     }
 
+    const nowSec = performance.now() / 1000;
+    const viewer = this.getViewerAnt();
     for (const a of this.ants) {
       if (!a.alive) continue;
-      if (a.isBoss) this.drawQueenBoss(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim');
+      if (this.phase === 'drop' && a.dropping) {
+        // Vertical landing guide line under YOUR OWN dropping ant
+        if (viewer && a.id === viewer.id) {
+          const ly = findSurfaceY(this.mask, a.x, Math.max(a.y, 120));
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = ly !== null ? 'rgba(253,224,71,0.85)' : 'rgba(239,68,68,0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y + 4); ctx.lineTo(a.x, ly ?? WORLD_H - 34); ctx.stroke();
+          ctx.setLineDash([]);
+          if (ly !== null) {
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.ellipse(a.x, ly + 1, 16 + Math.sin(nowSec * 7) * 3, 5, 0, 0, Math.PI * 2); ctx.stroke();
+          } else {
+            ctx.font = '800 13px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 3;
+            ctx.strokeText('⚠️ Jurang!', a.x, WORLD_H - 42); ctx.fillText('⚠️ Jurang!', a.x, WORLD_H - 42);
+          }
+          ctx.restore();
+        }
+        drawParachute(ctx, a, nowSec);
+      }
+      if (a.isBoss) drawExpeditionBoss(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim', this.turnTimer, nowSec);
       else this.drawChibiAnt(ctx, a, a.seatIndex === this.activeSeat && this.phase === 'aim');
     }
 
     for (const p of this.projectiles) {
-      for (let i = 0; i < p.trail.length; i++) {
-        const t = p.trail[i]; const alpha = (i + 1) / p.trail.length;
-        ctx.fillStyle = p.isPow ? `rgba(253,224,71,${alpha * 0.9})` : p.isPetOrb ? `rgba(56,189,248,${alpha * 0.78})` : p.isTeleport ? `rgba(125,211,252,${alpha * 0.78})` : `rgba(255,255,255,${alpha * 0.72})`;
-        ctx.beginPath(); ctx.arc(t.x, t.y, (p.isPow ? 4 : 2.2) + alpha * (p.isPow ? 7 : 5), 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
-      if (p.isTeleport) {
-        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -8); ctx.lineTo(-5, 0); ctx.lineTo(-10, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-      } else {
-        ctx.fillStyle = p.isPow ? '#ec4899' : p.isPetOrb ? '#38bdf8' : WEAPONS[p.weapon].color;
-        ctx.strokeStyle = p.isPow ? '#fde047' : '#3b1e0a'; ctx.lineWidth = p.isPow ? 3 : 2.4;
-        ctx.beginPath(); ctx.arc(0, 0, p.isPow ? 11 : p.isPetOrb ? 6.5 : p.isSub ? 6 : 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
+      drawCustomProjectile(ctx, p, nowSec);
+    }
+
+    for (const sw of this.shockwaves) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.85;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 4.5 * (sw.life / sw.maxLife) + 1;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
-    const fg1 = this.mapId === 'canyon' ? '#9a3412' : this.mapId === 'mushroom' ? '#4c1d95' : '#2e7d32';
-    const fg2 = this.mapId === 'canyon' ? '#c2410c' : this.mapId === 'mushroom' ? '#6d28d9' : '#43a047';
+    const fg1 = this.mapId === 'canyon' ? '#9a3412' : this.mapId === 'mushroom' ? '#4c1d95' : this.mapId === 'exp_butterfly' ? '#9d174d' : this.mapId === 'exp_sage' ? '#115e59' : this.mapId === 'exp_demon' ? '#450a0a' : '#2e7d32';
+    const fg2 = this.mapId === 'canyon' ? '#c2410c' : this.mapId === 'mushroom' ? '#6d28d9' : this.mapId === 'exp_butterfly' ? '#db2777' : this.mapId === 'exp_sage' ? '#14b8a6' : this.mapId === 'exp_demon' ? '#7f1d1d' : '#43a047';
     const blade = (bx: number, by: number, tx: number, ty: number, w: number, col: string) => {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx + (tx - bx) * 0.3, (by + ty) * 0.55, tx, ty); ctx.quadraticCurveTo(bx + (tx - bx) * 0.5 + w * 0.6, (by + ty) * 0.55, bx + w, by); ctx.closePath(); ctx.fill();
     };
     blade(-8, WORLD_H + 10, 38, 430, 32, fg1); blade(22, WORLD_H + 10, 92, 515, 22, fg2);
     blade(WORLD_W + 8, WORLD_H + 10, WORLD_W - 42, 420, 34, fg1); blade(WORLD_W - 22, WORLD_H + 10, WORLD_W - 96, 510, 22, fg2);
 
-    for (const pt of this.particles) { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill(); }
+    for (const pt of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      if (pt.shape === 'petal') {
+        ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot ?? 0);
+        ctx.beginPath(); ctx.ellipse(0, 0, pt.size * 1.25, pt.size * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (pt.shape === 'spark') {
+        ctx.translate(pt.x, pt.y); ctx.rotate(Math.atan2(pt.vy, pt.vx));
+        ctx.beginPath(); ctx.ellipse(0, 0, pt.size * 1.6, pt.size * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (pt.shape === 'seed') {
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size * 0.72, pt.size * 1.15, 0.3, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     for (const ft of this.floatTexts) {
@@ -1312,23 +1512,6 @@ export class ArenaSemutApp {
       mctx.fillStyle = a.seatIndex === this.activeSeat ? '#fde047' : a.team === 0 ? '#ef4444' : '#38bdf8';
       mctx.beginPath(); mctx.arc(mx, my - 2, a.isBoss ? 4.5 : 3.2, 0, Math.PI * 2); mctx.fill();
     }
-  }
-
-  private drawQueenBoss(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
-    const t = performance.now() / 180; const sq = a.squash * 0.14;
-    ctx.save(); ctx.translate(a.x, a.y); ctx.scale(1 + sq, 1 - sq);
-    ctx.fillStyle = 'rgba(28,42,18,0.28)'; ctx.beginPath(); ctx.ellipse(0, 1, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
-    const flap = Math.sin(t * 2) * 0.26;
-    ctx.fillStyle = 'rgba(233,213,255,0.78)'; ctx.strokeStyle = '#581c87'; ctx.lineWidth = 2.6;
-    for (const dir of [-1, 1]) { ctx.save(); ctx.translate(0, -38); ctx.rotate(dir * (0.58 - flap)); ctx.beginPath(); ctx.ellipse(dir * 28, -8, 30, 14, dir * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
-    ctx.fillStyle = a.hurtTimer > 0 ? '#fecdd3' : a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.ellipse(0, -28, 36, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.moveTo(-18, -50); ctx.lineTo(-14, -72); ctx.lineTo(-4, -56); ctx.lineTo(0, -76); ctx.lineTo(6, -56); ctx.lineTo(16, -72); ctx.lineTo(18, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-14, -28, 7.5, 0, Math.PI * 2); ctx.arc(4, -28, 7.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#be123c'; ctx.beginPath(); ctx.arc(-16, -28, 3.6, 0, Math.PI * 2); ctx.arc(2, -28, 3.6, 0, Math.PI * 2); ctx.fill();
-    if (isActive) { ctx.fillStyle = '#fde047'; ctx.font = '800 14px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 3; ctx.strokeText(`⏱ ${Math.ceil(this.turnTimer)}`, 0, -86); ctx.fillText(`⏱ ${Math.ceil(this.turnTimer)}`, 0, -86); }
-    ctx.restore();
   }
 
   private drawChibiAnt(ctx: CanvasRenderingContext2D, a: AntState, isActive: boolean) {
@@ -1607,7 +1790,7 @@ export class ArenaSemutApp {
                   <button class="as-b-iconbtn" data-as="leave-game">🚪 Keluar</button>
                 </div>
                 <div class="as-b-portrait" id="as-b-portrait">
-                  ${active && !active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : '<span style="font-size:26px">👑</span>'}
+                  ${active && !active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : `<span style="font-size:26px">${bossEmoji(active?.bossKind)}</span>`}
                   <div><div style="color:#fde047">${active ? esc(active.name) : ''}</div><div id="as-b-port-ang">${active ? `${Math.round(active.angle)}°` : ''}</div></div>
                 </div>
               </div>
@@ -1702,16 +1885,16 @@ export class ArenaSemutApp {
     const isOwnTurn = viewer ? active.id === viewer.id : !active.isBot;
 
     const timerEl = this.root.querySelector('#as-timer-el');
-    if (timerEl) { timerEl.textContent = `${Math.ceil(this.turnTimer)}`; timerEl.classList.toggle('low', this.turnTimer <= 8); }
+    if (timerEl) { timerEl.textContent = `${Math.ceil(this.phase === 'drop' ? this.dropTimer : this.turnTimer)}`; timerEl.classList.toggle('low', this.phase !== 'drop' && this.turnTimer <= 8); }
     const bannerEl = this.root.querySelector('#as-banner-el');
-    if (bannerEl) bannerEl.textContent = this.phase === 'aim' ? `Giliran: ${active.name}${active.isBot ? ' (Bot...)' : ''}` : this.phase === 'firing' ? '💥 Tembakan Meluncur!' : 'Menunggu...';
+    if (bannerEl) bannerEl.textContent = this.phase === 'drop' ? `🪂 Terjun! A/D atau ◀/▶ pilih posisi (${Math.ceil(this.dropTimer)}d)` : this.phase === 'aim' ? `Giliran: ${active.name}${active.isBot ? ' (Bot...)' : ''}` : this.phase === 'firing' ? '💥 Tembakan Meluncur!' : 'Menunggu...';
     const angleEl = this.root.querySelector('#as-angle-el');
     if (angleEl) angleEl.textContent = isOwnTurn ? `${Math.round(active.angle)}°` : '--°';
     const pKey = `${active.id}:${active.weaponItem}:${active.armorItem}:${active.forgeLevel}:${active.armorLevel}`;
     if (this.lastPortraitKey !== pKey) {
       const portEl = this.root.querySelector('#as-b-portrait');
       if (portEl) {
-        portEl.innerHTML = `${!active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : '<span style="font-size:26px">👑</span>'}<div><div style="color:#fde047">${esc(active.name)}</div><div id="as-b-port-ang"></div></div>`;
+        portEl.innerHTML = `${!active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : `<span style="font-size:26px">${bossEmoji(active.bossKind)}</span>`}<div><div style="color:#fde047">${esc(active.name)}</div><div id="as-b-port-ang"></div></div>`;
         this.lastPortraitKey = pKey;
       }
     }
@@ -1756,7 +1939,8 @@ export class ArenaSemutApp {
 
     const comboStrip = this.root.querySelector('#as-b-combo-strip');
     if (comboStrip) {
-      if (!isOwnTurn) comboStrip.textContent = 'Menunggu giliranmu...';
+      if (this.phase === 'drop') comboStrip.textContent = '🪂 Atur posisi mendaratmu! (↓ turun lebih cepat)';
+      else if (!isOwnTurn) comboStrip.textContent = 'Menunggu giliranmu...';
       else if (active.powActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">⚡ POW SUPER SIAP!</span>`;
       else if (active.teleportActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">✈️ Terbang</span>`;
       else if (active.attackCombo.length === 0) comboStrip.textContent = 'Combo: Normal (klik tile kanan untuk combo!)';
@@ -2057,8 +2241,8 @@ export class ArenaSemutApp {
                 mapForMatch = stage.mapId;
                 stageNum = stage.stage;
                 ants.push({
-                  id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, botDifficulty: stage.difficulty,
-                  color: stage.bossColor, hatColor: '#fde047', hat: 'crown', wing: 'fire', pet: 'none',
+                  id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, bossKind: stage.bossKind, botDifficulty: stage.difficulty,
+                  color: stage.bossColor, hatColor: stage.bossAccent, hat: 'crown', wing: 'fire', pet: 'none',
                   forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp,
                 });
               }

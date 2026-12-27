@@ -1,4 +1,6 @@
-export type MapId = 'meadow' | 'canyon' | 'mushroom';
+export type MapId = 'meadow' | 'canyon' | 'mushroom' | 'exp_butterfly' | 'exp_sage' | 'exp_demon';
+
+export type BossKind = 'butterfly' | 'sage' | 'demon';
 
 export type WeaponId = 'bazooka' | 'mortar' | 'cluster';
 
@@ -177,6 +179,7 @@ export interface AntConfig {
   team: 0 | 1;
   isBot: boolean;
   isBoss?: boolean;
+  bossKind?: BossKind;
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
@@ -205,6 +208,7 @@ export interface AntState {
   seatIndex: number;
   isBot: boolean;
   isBoss: boolean;
+  bossKind?: BossKind;
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
@@ -245,6 +249,7 @@ export interface AntState {
   attackCombo: AttackModeId[];
   lastPower: number | null;
   lastAngle: number | null;
+  dropping?: boolean;
   usedItems: ItemId[];
   teleportActive: boolean;
   hurtTimer: number;
@@ -263,6 +268,8 @@ export interface ShotCommand {
   angle: number;
   power: number;
   weapon: WeaponId;
+  weaponItem?: WeaponItemId;
+  bossKind?: BossKind;
   attackMode: AttackModeId;
   attackCombo?: AttackModeId[];
   isTeleport: boolean;

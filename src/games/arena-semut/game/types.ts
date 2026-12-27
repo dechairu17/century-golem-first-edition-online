@@ -244,6 +244,7 @@ export interface AntState {
   attackMode: AttackModeId;
   attackCombo: AttackModeId[];
   lastPower: number | null;
+  lastAngle: number | null;
   usedItems: ItemId[];
   teleportActive: boolean;
   hurtTimer: number;

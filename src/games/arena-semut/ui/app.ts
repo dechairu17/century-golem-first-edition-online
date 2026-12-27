@@ -596,6 +596,7 @@ export class ArenaSemutApp {
         attackMode: 'normal',
         attackCombo: [],
         lastPower: null,
+        lastAngle: null,
         usedItems: [],
         teleportActive: false,
         hurtTimer: 0,
@@ -706,6 +707,13 @@ export class ArenaSemutApp {
     tctx.restore();
   }
 
+  private getViewerAnt(): AntState | undefined {
+    if (this.isOnline) return this.ants.find((a) => a.id === this.myPlayerId);
+    const active = this.ants[this.activeSeat];
+    if (active && !active.isBot) return active;
+    return this.ants.find((a) => a.id === 'a1') ?? this.ants.find((a) => !a.isBot);
+  }
+
   private isMyControl(): boolean {
     if (this.phase !== 'aim') return false;
     const active = this.ants[this.activeSeat];
@@ -798,6 +806,7 @@ export class ArenaSemutApp {
     const active = this.ants[this.activeSeat];
     const power = Math.max(12, Math.min(100, Math.round(this.chargePower)));
     active.lastPower = power;
+    active.lastAngle = Math.round(active.angle);
     const shot: ShotCommand = {
       playerId: active.id, x: active.x, y: active.y, facing: active.facing, angle: Math.round(active.angle), power,
       weapon: active.weapon,
@@ -855,7 +864,8 @@ export class ArenaSemutApp {
       : (shot.attackMode && shot.attackMode !== 'normal' ? [shot.attackMode] : []);
     const combo = resolveAttackCombo(comboList);
     if (shooter) {
-      shooter.x = shot.x; shooter.y = shot.y; shooter.facing = shot.facing; shooter.angle = shot.angle; shooter.lastPower = shot.power;
+      shooter.x = shot.x; shooter.y = shot.y; shooter.facing = shot.facing; shooter.angle = shot.angle;
+      shooter.lastPower = shot.power; shooter.lastAngle = shot.angle;
       shooter.squash = 1; shooter.expr = 'aim'; shooter.exprTimer = 0.7;
       if (!shot.isTeleport && !shot.isPow) shooter.energy = Math.max(0, shooter.energy - combo.energyCost);
       shooter.attackCombo = [];
@@ -1226,28 +1236,20 @@ export class ArenaSemutApp {
     ctx.drawImage(this.terrainCanvas, 0, 0);
 
     const active = this.ants[this.activeSeat];
-    if (this.phase === 'aim' && active && active.alive && this.isMyControl()) {
-      if (this.draggingAim || this.charging) {
-        const pwr = Math.max(12, Math.min(100, this.chargePower));
-        const { vx: ivx, vy: ivy } = launchVelocity(active.angle, pwr, active.facing);
-        ctx.fillStyle = active.powActive ? '#fde047' : '#ffffff'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.6;
-        for (let i = 1; i <= 11; i++) {
-          const tt = i * 0.06;
-          ctx.globalAlpha = Math.max(0.25, 1 - i * 0.075);
-          ctx.beginPath(); ctx.arc(active.x + active.facing * 18 + ivx * tt, active.y - 22 + ivy * tt + 0.5 * GRAVITY * tt * tt, Math.max(2.5, 5.5 - i * 0.25), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.font = '800 13px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.roundRect(active.x - 42, active.y - 96, 84, 24, 12); ctx.fill();
-        ctx.fillStyle = '#fde047'; ctx.fillText(`${Math.round(active.angle)}° · ${Math.round(pwr)}%`, active.x, active.y - 79);
-      } else {
-        const rad = (active.angle * Math.PI) / 180;
-        ctx.fillStyle = active.powActive ? '#fde047' : 'rgba(255,255,255,0.92)'; ctx.strokeStyle = 'rgba(59,30,10,0.6)'; ctx.lineWidth = 1.4;
-        for (let i = 1; i <= 5; i++) {
-          const dist = 28 + i * 16;
-          ctx.beginPath(); ctx.arc(active.x + Math.cos(rad) * dist * active.facing, active.y - 22 - Math.sin(rad) * dist, Math.max(2.2, 5 - i * 0.4), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        }
+    // No trajectory arc or direction dots when pressing Space or idling — only on mouse slingshot drag!
+    if (this.phase === 'aim' && active && active.alive && this.isMyControl() && this.draggingAim) {
+      const pwr = Math.max(12, Math.min(100, this.chargePower));
+      const { vx: ivx, vy: ivy } = launchVelocity(active.angle, pwr, active.facing);
+      ctx.fillStyle = active.powActive ? '#fde047' : '#ffffff'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.6;
+      for (let i = 1; i <= 11; i++) {
+        const tt = i * 0.06;
+        ctx.globalAlpha = Math.max(0.25, 1 - i * 0.075);
+        ctx.beginPath(); ctx.arc(active.x + active.facing * 18 + ivx * tt, active.y - 22 + ivy * tt + 0.5 * GRAVITY * tt * tt, Math.max(2.5, 5.5 - i * 0.25), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+      ctx.font = '800 13px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.roundRect(active.x - 42, active.y - 96, 84, 24, 12); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.fillText(`${Math.round(active.angle)}° · ${Math.round(pwr)}%`, active.x, active.y - 79);
     }
 
     for (const a of this.ants) {
@@ -1638,11 +1640,17 @@ export class ArenaSemutApp {
                 <button class="as-b-microbtn" id="as-walk-left" title="Jalan Kiri">◀</button>
                 <button class="as-b-microbtn" id="as-walk-right" title="Jalan Kanan">▶</button>
                 <span class="as-b-wlock" id="as-b-wlock" title="Senjata terkunci sesuai yang dipakai di Tas">🔒 ${esc(equippedWName)}</span>
+                <span class="as-b-last-pill" id="as-b-last-shot" title="Pengingat sudut & daya tembakan terakhirmu">📌 —</span>
               </div>
-              <div class="as-b-ruler">
-                <div class="as-b-ruler-fill" id="as-power-fill" style="width:0%"></div>
-                <div class="as-b-ruler-prev" id="as-power-prev" style="display:none"></div>
-                <div class="as-b-ruler-nums"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span></div>
+              <div class="as-b-ruler-wrap">
+                <div class="as-b-ruler-prev" id="as-power-prev" style="display:none">
+                  <div class="as-b-ruler-prev-tag" id="as-power-prev-lbl">0</div>
+                  <div class="as-b-ruler-prev-line"></div>
+                </div>
+                <div class="as-b-ruler">
+                  <div class="as-b-ruler-fill" id="as-power-fill" style="width:0%"></div>
+                  <div class="as-b-ruler-nums"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span></div>
+                </div>
               </div>
               <div class="as-b-energy">
                 <div class="as-b-energy-fill" id="as-energy-fill" style="width:100%"></div>
@@ -1690,21 +1698,36 @@ export class ArenaSemutApp {
       windVal.textContent = abs;
       windArr.textContent = this.wind === 0 ? 'TENANG' : this.wind < 0 ? '◀◀ KIRI' : 'KANAN ▶▶';
     }
+    const viewer = this.getViewerAnt();
+    const isOwnTurn = viewer ? active.id === viewer.id : !active.isBot;
+
     const timerEl = this.root.querySelector('#as-timer-el');
     if (timerEl) { timerEl.textContent = `${Math.ceil(this.turnTimer)}`; timerEl.classList.toggle('low', this.turnTimer <= 8); }
     const bannerEl = this.root.querySelector('#as-banner-el');
     if (bannerEl) bannerEl.textContent = this.phase === 'aim' ? `Giliran: ${active.name}${active.isBot ? ' (Bot...)' : ''}` : this.phase === 'firing' ? '💥 Tembakan Meluncur!' : 'Menunggu...';
-    const angleEl = this.root.querySelector('#as-angle-el'); if (angleEl) angleEl.textContent = `${Math.round(active.angle)}°`;
+    const angleEl = this.root.querySelector('#as-angle-el');
+    if (angleEl) angleEl.textContent = isOwnTurn ? `${Math.round(active.angle)}°` : '--°';
     const pKey = `${active.id}:${active.weaponItem}:${active.armorItem}:${active.forgeLevel}:${active.armorLevel}`;
     if (this.lastPortraitKey !== pKey) {
       const portEl = this.root.querySelector('#as-b-portrait');
       if (portEl) {
-        portEl.innerHTML = `${!active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : '<span style="font-size:26px">👑</span>'}<div><div style="color:#fde047">${esc(active.name)}</div><div id="as-b-port-ang">${Math.round(active.angle)}° · POW ${Math.round(active.rage)}%</div></div>`;
+        portEl.innerHTML = `${!active.isBoss ? renderAntHeroSvg({ bodyColor: active.color, equippedWeapon: active.weaponItem, equippedArmor: active.armorItem, equippedPants: active.pantsItem, hat: active.hat, glasses: active.glasses, eyeStyle: active.eyeStyle, earStyle: active.earStyle, mouth: active.mouth, wing: active.wing, pet: active.pet, weaponLevels: { [active.weaponItem]: active.forgeLevel }, armorLevels: { [active.armorItem]: active.armorLevel } }, 38) : '<span style="font-size:26px">👑</span>'}<div><div style="color:#fde047">${esc(active.name)}</div><div id="as-b-port-ang"></div></div>`;
         this.lastPortraitKey = pKey;
       }
     }
-    const portAng = this.root.querySelector('#as-b-port-ang'); if (portAng) portAng.textContent = `${Math.round(active.angle)}° · POW ${Math.round(active.rage)}%`;
+    const portAng = this.root.querySelector('#as-b-port-ang');
+    if (portAng) portAng.textContent = isOwnTurn ? `${Math.round(active.angle)}° · POW ${Math.round(active.rage)}%` : 'Lawan';
     const wLock = this.root.querySelector('#as-b-wlock'); if (wLock) wLock.textContent = `🔒 ${WEAPON_CATALOG[active.weaponItem]?.name ?? 'Meriam Kayu'}`;
+
+    const lastPill = this.root.querySelector('#as-b-last-shot');
+    if (lastPill) {
+      if (viewer && viewer.lastPower !== null) {
+        const angTxt = viewer.lastAngle !== null ? `${Math.round(viewer.lastAngle)}° · ` : '';
+        lastPill.textContent = `📌 ${angTxt}${viewer.lastPower}`;
+      } else {
+        lastPill.textContent = '📌 —';
+      }
+    }
 
     for (const a of this.ants) {
       const bar = this.root.querySelector<HTMLElement>(`#as-hp-bar-${a.id}`);
@@ -1722,13 +1745,19 @@ export class ArenaSemutApp {
     const eRem = Math.max(0, active.energy - comboInfo.energyCost);
     const eFill = this.root.querySelector<HTMLElement>('#as-energy-fill'); const eText = this.root.querySelector('#as-energy-text');
     if (eFill && eText) {
-      eFill.style.width = `${Math.max(0, Math.min(100, (eRem / active.maxEnergy) * 100))}%`;
-      eText.textContent = `⚡ Energi ${Math.round(eRem)} / ${active.maxEnergy}${comboInfo.energyCost > 0 ? ` (terpakai ${comboInfo.energyCost})` : ''}`;
+      if (isOwnTurn) {
+        eFill.style.width = `${Math.max(0, Math.min(100, (eRem / active.maxEnergy) * 100))}%`;
+        eText.textContent = `⚡ Energi ${Math.round(eRem)} / ${active.maxEnergy}${comboInfo.energyCost > 0 ? ` (terpakai ${comboInfo.energyCost})` : ''}`;
+      } else {
+        eFill.style.width = '0%';
+        eText.textContent = 'Giliran lawan — kekuatan disembunyikan';
+      }
     }
 
     const comboStrip = this.root.querySelector('#as-b-combo-strip');
     if (comboStrip) {
-      if (active.powActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">⚡ POW SUPER SIAP!</span>`;
+      if (!isOwnTurn) comboStrip.textContent = 'Menunggu giliranmu...';
+      else if (active.powActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">⚡ POW SUPER SIAP!</span>`;
       else if (active.teleportActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">✈️ Terbang</span>`;
       else if (active.attackCombo.length === 0) comboStrip.textContent = 'Combo: Normal (klik tile kanan untuk combo!)';
       else {
@@ -1736,8 +1765,20 @@ export class ArenaSemutApp {
       }
     }
 
-    const fill = this.root.querySelector<HTMLElement>('#as-power-fill'); if (fill) fill.style.width = `${this.charging || this.draggingAim ? this.chargePower : 0}%`;
-    const prev = this.root.querySelector<HTMLElement>('#as-power-prev'); if (prev) { prev.style.display = active.lastPower !== null ? 'block' : 'none'; if (active.lastPower !== null) prev.style.left = `${active.lastPower}%`; }
+    // Power bar fills only during our own shot charge; reminder pin ALWAYS shows only our own last shot!
+    const fill = this.root.querySelector<HTMLElement>('#as-power-fill');
+    if (fill) fill.style.width = `${isOwnTurn && (this.charging || this.draggingAim) ? this.chargePower : 0}%`;
+    const prev = this.root.querySelector<HTMLElement>('#as-power-prev');
+    const prevLbl = this.root.querySelector('#as-power-prev-lbl');
+    if (prev) {
+      if (viewer && viewer.lastPower !== null) {
+        prev.style.display = 'block';
+        prev.style.left = `${Math.max(2, Math.min(98, viewer.lastPower))}%`;
+        if (prevLbl) prevLbl.textContent = `${viewer.lastPower}`;
+      } else {
+        prev.style.display = 'none';
+      }
+    }
 
     const can = this.isMyControl();
     this.root.querySelectorAll<HTMLButtonElement>('.as-b-tile').forEach((b) => {
@@ -1755,9 +1796,9 @@ export class ArenaSemutApp {
     const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
     if (fBtn) {
       fBtn.disabled = !can && !this.charging;
-      fBtn.classList.toggle('charging', this.charging || this.draggingAim);
-      fBtn.classList.toggle('pow-ready', active.rage >= 100);
-      fBtn.innerHTML = active.powActive ? 'POW!<br>TEMBAK' : active.rage >= 100 ? 'TEMBAK<br><small>(P=POW)</small>' : 'TEMBAK!';
+      fBtn.classList.toggle('charging', isOwnTurn && (this.charging || this.draggingAim));
+      fBtn.classList.toggle('pow-ready', isOwnTurn && active.rage >= 100);
+      fBtn.innerHTML = !isOwnTurn ? 'TEMBAK!' : active.powActive ? 'POW!<br>TEMBAK' : active.rage >= 100 ? 'TEMBAK<br><small>(P=POW)</small>' : 'TEMBAK!';
     }
   }
 

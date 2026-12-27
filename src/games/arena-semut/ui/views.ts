@@ -33,6 +33,7 @@ import type {
   MapId,
   MaterialId,
   MouthId,
+  OnlineMode,
   PantsId,
   PetId,
   PlayerProfile,
@@ -80,6 +81,8 @@ export interface ViewState {
   botDiff: BotDifficulty;
   hasAuth: boolean;
   onlineCode: string;
+  onlineMode: OnlineMode;
+  onlineStage: number;
   onlineRole: 'none' | 'host' | 'guest';
   onlineLobby: LobbyPlayer[];
   joinCode: string;
@@ -703,7 +706,11 @@ export function renderExpedition(s: ViewState): string {
       </button>
     </div>`;
   }).join('');
-  return windowShell('👑 Ngarai Ekspedisi', `<div class="as-stage-grid">${cards}</div>`, s.profile, s.toast, s.toastErr);
+  const header = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px 0;flex-wrap:wrap">
+    <div style="font-size:12.5px;font-weight:800;color:#573619">Kalahkan Boss sendirian bersama Bot, atau ajak teman beda layar secara <b>Co-op Online</b>!</div>
+    <button class="as-btn-primary" data-as="open-coop">🤝 Co-op Online Bareng Teman</button>
+  </div>`;
+  return windowShell('👑 Ngarai Ekspedisi', `${header}<div class="as-stage-grid">${cards}</div>`, s.profile, s.toast, s.toastErr);
 }
 
 // ==================== 6. ARENA TEMPUR (BATTLE LOBBY) ====================
@@ -749,23 +756,79 @@ export function renderArenaLobby(s: ViewState): string {
       <button class="as-btn-gold" data-as="hub">🏠 Buka Katalog & Login</button>
     </div>`;
   } else if (s.arenaTab === 'host') {
+    const modeLabel = (m: OnlineMode) => m === '1v1' ? '⚔️ Duel 1 vs 1' : m === '2v2' ? '🤝 Tim 2 vs 2' : '👑 Ekspedisi Co-op';
+    const maxSlots = s.onlineMode === '1v1' ? 2 : 4;
+    const t0Count = s.onlineLobby.filter((p) => p.team === 0).length;
+    const t1Count = s.onlineLobby.filter((p) => p.team === 1).length;
+    const canStart = s.onlineMode === 'expedition'
+      ? t0Count >= 1
+      : t0Count >= 1 && t1Count >= 1;
+
     content = !s.onlineCode || s.onlineRole !== 'host'
-      ? `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;padding:18px">
-          <div style="font-weight:800;color:#15803d">🟢 Terhubung sebagai ${esc(s.myName)} · Supabase Realtime</div>
-          <button class="as-btn-primary" data-as="create-room">Buat Room PvP 🚀</button>
+      ? `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;padding:14px">
+          <div style="font-weight:800;color:#15803d">🟢 Terhubung sebagai ${esc(s.myName)} · Supabase Realtime (Beda Layar)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+            ${(['1v1', '2v2', 'expedition'] as OnlineMode[]).map((m) => `<button class="as-filter-chip ${s.onlineMode === m ? 'active' : ''}" data-as="online-mode" data-val="${m}">${modeLabel(m)}</button>`).join('')}
+          </div>
+          ${s.onlineMode === 'expedition' ? `<label class="field-label" style="min-width:260px">Pilih Tahap Boss Co-op
+            <select class="field-select" id="as-coop-stage">
+              ${EXPEDITION_STAGES.map((st) => `<option value="${st.stage}" ${s.onlineStage === st.stage ? 'selected' : ''}>${st.name} — ${st.bossName}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          <button class="as-btn-primary" data-as="create-room">🚀 Buat Room ${modeLabel(s.onlineMode)}</button>
         </div>`
-      : `<div style="display:flex;justify-content:space-between;align-items:center;background:#fef9c3;border:2px solid #b45309;border-radius:12px;padding:10px 14px">
-          <div><div style="font-size:11px;font-weight:800">KODE ROOM</div><div style="font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:800;letter-spacing:0.12em">${esc(s.onlineCode)}</div></div>
-          <button class="as-btn-soft" data-as="leave-room">Tutup Room</button>
+      : `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fef9c3;border:2.5px solid #b45309;border-radius:14px;padding:10px 14px">
+          <div>
+            <div style="font-size:10.5px;font-weight:800;color:#92400e">KODE ROOM (${modeLabel(s.onlineMode)})</div>
+            <div style="font-family:'Baloo 2',sans-serif;font-size:28px;font-weight:800;letter-spacing:0.14em;line-height:1">${esc(s.onlineCode)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="as-btn-soft" data-as="copy-code">📋 Salin Kode</button>
+            <button class="as-btn-soft" data-as="leave-room">Tutup</button>
+          </div>
         </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span style="font-size:11.5px;font-weight:800">Mode:</span>
+          ${(['1v1', '2v2', 'expedition'] as OnlineMode[]).map((m) => `<button class="as-filter-chip ${s.onlineMode === m ? 'active' : ''}" data-as="online-mode" data-val="${m}">${modeLabel(m)}</button>`).join('')}
+        </div>
+        ${s.onlineMode !== 'expedition' ? `<div class="as-map-grid">
+          ${(Object.keys(MAPS) as MapId[]).map((id) => `<button class="as-map-card ${s.selectedMap === id ? 'active' : ''}" data-as="map" data-map="${id}"><div class="as-map-swatch ${id}"></div><div class="as-map-meta"><div class="as-map-name">${MAPS[id].name}</div></div></button>`).join('')}
+        </div>` : `<label class="field-label">Tahap Boss Co-op
+          <select class="field-select" id="as-coop-stage">
+            ${EXPEDITION_STAGES.map((st) => `<option value="${st.stage}" ${s.onlineStage === st.stage ? 'selected' : ''}>${st.name} — ${st.bossName} (${st.bossHp} HP)</option>`).join('')}
+          </select>
+        </label>`}
         <div style="display:flex;flex-direction:column;gap:6px">
-          ${s.onlineLobby.map((p) => `<div style="padding:8px 12px;border-radius:10px;background:#fff;border:2px solid #78350f;font-weight:800">${esc(p.name)} ${p.isHost ? '(Host)' : ''}</div>`).join('')}
+          ${s.onlineLobby.map((p) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:11px;background:#fff;border:2px solid ${p.team === 0 ? '#ef4444' : '#0ea5e9'};font-weight:800;font-size:12.5px">
+            <span style="width:16px;height:16px;border-radius:999px;background:${p.color};border:1.5px solid #3b1e0a;display:inline-block"></span>
+            <span style="flex:1">${esc(p.name)} ${p.isHost ? '(Host)' : p.isBot ? '🤖' : ''}</span>
+            <span style="font-size:10.5px;padding:2px 8px;border-radius:999px;color:#fff;background:${p.team === 0 ? '#ef4444' : '#0ea5e9'}">${s.onlineMode === 'expedition' ? 'Tim Co-op' : p.team === 0 ? 'Tim Merah' : 'Tim Biru'}</span>
+            ${s.onlineMode !== 'expedition' ? `<button class="as-btn-soft" style="padding:2px 7px;font-size:11px" data-as="swap-team" data-id="${p.id}">⇄</button>` : ''}
+            ${p.isBot ? `<button class="as-btn-soft" style="padding:2px 7px;font-size:11px" data-as="remove-bot" data-id="${p.id}">✕</button>` : ''}
+          </div>`).join('')}
+          ${s.onlineMode === 'expedition' ? `<div style="padding:7px 10px;border-radius:11px;background:#f3e8ff;border:2px dashed #9333ea;font-weight:800;font-size:12px;color:#581c87">👑 Lawan: ${esc(EXPEDITION_STAGES.find((x) => x.stage === s.onlineStage)?.bossName ?? 'Ratu Kumbang')}</div>` : ''}
         </div>
-        <button class="as-btn-primary" data-as="start-online" ${s.onlineLobby.length !== 2 ? 'disabled' : ''}>Mulai (${s.onlineLobby.length}/2) ▶</button>`;
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
+          <button class="as-btn-soft" data-as="add-online-bot" ${s.onlineLobby.length >= maxSlots ? 'disabled' : ''}>+ Tambah Bot AI (${s.onlineLobby.length}/${maxSlots})</button>
+          <button class="as-btn-primary" data-as="start-online" ${!canStart ? 'disabled' : ''}>▶ Mulai ${modeLabel(s.onlineMode)}!</button>
+        </div>`;
   } else {
+    const modeLabel = (m: OnlineMode) => m === '1v1' ? '⚔️ Duel 1 vs 1' : m === '2v2' ? '🤝 Tim 2 vs 2' : '👑 Ekspedisi Co-op';
     content = s.onlineRole === 'guest' && s.onlineLobby.length > 0
-      ? `<div style="text-align:center;padding:18px;font-weight:800">Room <b>${esc(s.onlineCode)}</b> — menunggu host memulai...<br><button class="as-btn-soft" style="margin-top:10px" data-as="leave-room">Keluar</button></div>`
-      : `<label class="field-label">Kode Room PvP
+      ? `<div style="background:#fef9c3;border:2.5px solid #b45309;border-radius:14px;padding:12px;text-align:center">
+          <div style="font-size:11px;font-weight:800;color:#92400e">${modeLabel(s.onlineMode)}${s.onlineMode === 'expedition' ? ` · Tahap ${s.onlineStage}` : ` · ${MAPS[s.selectedMap].name}`}</div>
+          <div style="font-family:'Baloo 2',sans-serif;font-size:24px;font-weight:800;letter-spacing:0.12em">${esc(s.onlineCode)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          ${s.onlineLobby.map((p) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#fff;border:2px solid ${p.team === 0 ? '#ef4444' : '#0ea5e9'};font-weight:800;font-size:12px">
+            <span style="width:14px;height:14px;border-radius:999px;background:${p.color};border:1.5px solid #3b1e0a"></span>
+            <span style="flex:1">${esc(p.name)} ${p.isHost ? '(Host)' : p.isBot ? '🤖' : ''}</span>
+            <span style="font-size:10px;padding:2px 7px;border-radius:999px;color:#fff;background:${p.team === 0 ? '#ef4444' : '#0ea5e9'}">${s.onlineMode === 'expedition' ? 'Tim Co-op' : p.team === 0 ? 'Merah' : 'Biru'}</span>
+          </div>`).join('')}
+        </div>
+        <div style="text-align:center;font-size:12.5px;font-weight:800;color:#573619">Menunggu host memulai pertempuran...<br><button class="as-btn-soft" style="margin-top:8px" data-as="leave-room">Keluar Room</button></div>`
+      : `<div style="font-size:12.5px;font-weight:700;color:#573619">Masukkan kode room dari temanmu untuk mabar <b>Duel 1v1</b>, <b>2v2</b>, atau <b>Ngarai Ekspedisi Co-op</b> beda layar!</div>
+        <label class="field-label">Kode Room
           <input class="field-input" id="as-join-code" value="${esc(s.joinCode)}" maxlength="8" placeholder="Contoh: S7M2T" style="text-transform:uppercase;letter-spacing:0.16em;font-weight:800" />
         </label>
         <div style="display:flex;justify-content:flex-end">

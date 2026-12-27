@@ -84,6 +84,7 @@ import type {
   MatchResult,
   MaterialId,
   MouthId,
+  OnlineMode,
   PantsId,
   PetId,
   PlayerProfile,
@@ -179,6 +180,8 @@ export class ArenaSemutApp {
   private mp: ArenaMultiplayer;
   private isOnline = false;
   private onlineCode = '';
+  private onlineMode: OnlineMode = '1v1';
+  private onlineStage = 1;
   private onlineHostId = '';
   private onlineLobby: LobbyPlayer[] = [];
   private joinCode = '';
@@ -255,9 +258,11 @@ export class ArenaSemutApp {
         this.netErr = status === 'error';
         if (this.screen === 'arena') this.render();
       },
-      onLobbySync: (code, mapId, players, hostId, started) => {
+      onLobbySync: (code, mapId, mode, stageNum, players, hostId, started) => {
         this.onlineCode = code;
         this.selectedMap = mapId;
+        this.onlineMode = mode;
+        this.onlineStage = stageNum;
         this.onlineLobby = players;
         this.onlineHostId = hostId;
         if (!started && this.screen === 'game') {
@@ -268,8 +273,9 @@ export class ArenaSemutApp {
       },
       onStartMatch: (msg) => {
         this.isOnline = true;
-        this.isBossBattle = false;
-        this.activeStage = null;
+        this.onlineMode = msg.mode ?? '1v1';
+        this.isBossBattle = this.onlineMode === 'expedition';
+        this.activeStage = msg.stageNum ?? null;
         this.initMatch(msg.mapId, msg.seed, msg.ants);
       },
       onMoveUpdate: (msg) => {
@@ -327,26 +333,32 @@ export class ArenaSemutApp {
         this.checkMatchEnd();
         this.syncHudDom();
       },
-      onGuestConnected: (playerId, name, color) => {
+      onGuestConnected: (playerId, name, color, config) => {
         if (this.mp.role !== 'host') return;
+        const maxSlots = this.onlineMode === '1v1' ? 2 : 4;
         const ex = this.onlineLobby.find((p) => p.id === playerId);
         if (ex) {
           ex.connected = true;
           ex.name = name || ex.name;
+          if (config) ex.config = { ...config, id: playerId };
         } else {
-          if (this.onlineLobby.length >= 2) {
-            this.mp.kickGuest(playerId, 'Room Arena Semut penuh (2 pemain).');
+          if (this.onlineLobby.length >= maxSlots) {
+            this.mp.kickGuest(playerId, `Room sudah penuh (${maxSlots} pemain).`);
             return;
           }
+          const t0 = this.onlineLobby.filter((p) => p.team === 0).length;
+          const t1 = this.onlineLobby.filter((p) => p.team === 1).length;
+          const team: 0 | 1 = this.onlineMode === 'expedition' ? 0 : t0 <= t1 ? 0 : 1;
           this.onlineLobby.push({
             id: playerId,
             name: name || 'Semut Biru',
             isHost: false,
             isBot: false,
             botDifficulty: 'normal',
-            team: 1,
+            team,
             color: color || '#0ea5e9',
             connected: true,
+            config: config ? { ...config, id: playerId, team } : undefined,
           });
         }
         this.syncOnlineLobby();
@@ -419,15 +431,24 @@ export class ArenaSemutApp {
   }
 
   private syncOnlineLobby() {
-    this.mp.send({ type: 'LOBBY_SYNC', roomCode: this.onlineCode, mapId: this.selectedMap, players: this.onlineLobby, hostId: this.onlineHostId, started: this.screen === 'game' });
+    this.mp.send({
+      type: 'LOBBY_SYNC',
+      roomCode: this.onlineCode,
+      mapId: this.selectedMap,
+      mode: this.onlineMode,
+      stageNum: this.onlineStage,
+      players: this.onlineLobby,
+      hostId: this.onlineHostId,
+      started: this.screen === 'game',
+    });
   }
 
-  private makeMyAntConfig(): AntConfig {
+  private makeMyAntConfig(idOverride?: string, teamOverride: 0 | 1 = 0): AntConfig {
     const st = calcEquipmentStats(this.profile);
     return {
-      id: 'a1',
+      id: idOverride ?? 'a1',
       name: this.myName || 'Semut Ku',
-      team: 0,
+      team: teamOverride,
       isBot: false,
       botDifficulty: 'normal',
       color: this.profile.bodyColor,
@@ -492,8 +513,12 @@ export class ArenaSemutApp {
     this.mask = generateMapMask(mapId, seed);
     this.paintTerrainBitmap(seed);
 
-    const team0Xs = configs.filter((c) => c.team === 0).length === 1 ? [190] : [155, 295];
-    const team1Xs = configs.filter((c) => c.team === 1).length === 1 ? [1010] : [895, 1035];
+    const t0Count = configs.filter((c) => c.team === 0).length;
+    const t1Count = configs.filter((c) => c.team === 1).length;
+    const t0Map: Record<number, number[]> = { 1: [190], 2: [155, 295], 3: [130, 235, 345], 4: [115, 200, 295, 385] };
+    const t1Map: Record<number, number[]> = { 1: [1010], 2: [895, 1035], 3: [855, 955, 1055], 4: [815, 900, 985, 1070] };
+    const team0Xs = t0Map[Math.min(4, Math.max(1, t0Count))] ?? [190];
+    const team1Xs = t1Map[Math.min(4, Math.max(1, t1Count))] ?? [1010];
     let t0i = 0;
     let t1i = 0;
 
@@ -910,11 +935,13 @@ export class ArenaSemutApp {
             active.attackMode = active.isBoss ? 'double' : plan.attackMode;
             const usePow = active.isBoss && active.rage >= 100;
             if (usePow) active.rage = 0;
-            this.executeShotLocal({
+            const shot: ShotCommand = {
               playerId: active.id, x: active.x, y: active.y, facing: plan.facing, angle: plan.angle, power: plan.power,
               weapon: active.weapon, attackMode: usePow ? 'normal' : active.attackMode,
               isTeleport: false, isPow: usePow, forgeLevel: active.forgeLevel, atkBonus: active.atkBonus, petBonus: active.pet !== 'none',
-            });
+            };
+            this.executeShotLocal(shot);
+            if (this.isOnline && this.mp.role === 'host') this.mp.send({ type: 'FIRE', shot });
           } else this.endTurn();
         }
       }
@@ -1074,14 +1101,17 @@ export class ArenaSemutApp {
       let rewardGems = 0;
       let rewardStones: MaterialId[] = [];
       let rewardXp = 0;
-      if (winningTeam === 0 && !this.isOnline) {
+      const myTeam = this.isOnline
+        ? (this.ants.find((a) => a.id === this.myPlayerId)?.team ?? 0)
+        : 0;
+      if (winningTeam === myTeam) {
         const st = this.activeStage ? EXPEDITION_STAGES.find((x) => x.stage === this.activeStage) : null;
-        rewardCoins = st ? st.rewardCoins : 140;
-        rewardGems = st ? st.rewardGems : 14;
+        rewardCoins = st ? st.rewardCoins : (this.onlineMode === '2v2' ? 190 : 140);
+        rewardGems = st ? st.rewardGems : (this.onlineMode === '2v2' ? 22 : 14);
         rewardXp = st ? st.rewardXp : 55;
         rewardStones = st ? [...st.rewardStones] : ['stone_1', 'stone_2'];
         addReward(this.profile, rewardCoins, rewardGems, rewardXp, rewardStones, this.isBossBattle, this.activeStage ?? undefined);
-      } else if (!this.isOnline) {
+      } else {
         rewardCoins = 45; rewardGems = 5; rewardXp = 22; rewardStones = ['stone_1'];
         this.profile.coins += rewardCoins; this.profile.gems += rewardGems; this.profile.matchesPlayed += 1;
         addMaterial(this.profile, 'stone_1', 1); saveProfile(this.profile);
@@ -1434,7 +1464,7 @@ export class ArenaSemutApp {
       shopTab: this.shopTab, shopFilter: this.shopFilter, bagTab: this.bagTab, hubChatText: this.hubChatText,
       forgeTab: this.forgeTab, forgeTarget: this.forgeTarget, forgeStones: this.forgeStones, forgeLuck: this.forgeLuck, forgeProtect: this.forgeProtect,
       arenaTab: this.arenaTab, selectedMap: this.selectedMap, localMode: this.localMode, botDiff: this.botDiff,
-      hasAuth: Boolean(this.auth.user), onlineCode: this.onlineCode, onlineRole: this.mp.role, onlineLobby: this.onlineLobby,
+      hasAuth: Boolean(this.auth.user), onlineCode: this.onlineCode, onlineMode: this.onlineMode, onlineStage: this.onlineStage, onlineRole: this.mp.role, onlineLobby: this.onlineLobby,
       joinCode: this.joinCode, netMsg: this.netMsg, netErr: this.netErr,
     };
   }
@@ -1622,6 +1652,11 @@ export class ArenaSemutApp {
   private bindEvents() {
     this.root.querySelector<HTMLSelectElement>('#as-local-mode')?.addEventListener('change', (e) => { this.localMode = (e.target as HTMLSelectElement).value as typeof this.localMode; this.render(); });
     this.root.querySelector<HTMLSelectElement>('#as-bot-diff')?.addEventListener('change', (e) => { this.botDiff = (e.target as HTMLSelectElement).value as BotDifficulty; });
+    this.root.querySelector<HTMLSelectElement>('#as-coop-stage')?.addEventListener('change', (e) => {
+      this.onlineStage = Number((e.target as HTMLSelectElement).value) || 1;
+      if (this.onlineCode && this.mp.role === 'host') this.syncOnlineLobby();
+      this.render();
+    });
     this.root.querySelector<HTMLInputElement>('#as-join-code')?.addEventListener('input', (e) => { this.joinCode = (e.target as HTMLInputElement).value.toUpperCase(); });
     this.root.querySelector<HTMLInputElement>('#as-bubble-input')?.addEventListener('input', (e) => {
       this.hubChatText = (e.target as HTMLInputElement).value;
@@ -1738,25 +1773,95 @@ export class ArenaSemutApp {
           case 'start-local': this.startLocalMatch(); return;
           case 'start-boss': this.startExpeditionStage(Number(el.dataset.stage)); return;
           case 'rematch':
-            if (this.activeStage) this.startExpeditionStage(this.activeStage); else this.startLocalMatch();
+            if (this.isOnline) {
+              this.stopLoop(); this.screen = 'arena'; this.matchResult = null;
+              if (this.mp.role === 'host') this.syncOnlineLobby();
+              this.render();
+            } else if (this.activeStage) this.startExpeditionStage(this.activeStage);
+            else this.startLocalMatch();
             return;
-          case 'create-room':
+          case 'open-coop':
+            this.screen = 'arena'; this.arenaTab = 'host'; this.onlineMode = 'expedition'; this.setToast(''); this.render(); return;
+          case 'online-mode':
+            this.onlineMode = el.dataset.val as OnlineMode;
+            if (this.onlineMode === 'expedition') this.onlineLobby.forEach((p) => { p.team = 0; });
+            else if (this.onlineMode === '1v1') {
+              this.onlineLobby = this.onlineLobby.slice(0, 2);
+              this.onlineLobby.forEach((p, i) => { p.team = (i === 0 ? 0 : 1) as 0 | 1; });
+            } else {
+              this.onlineLobby.forEach((p, i) => { p.team = (i % 2 === 0 ? 0 : 1) as 0 | 1; });
+            }
+            if (this.onlineCode && this.mp.role === 'host') this.syncOnlineLobby();
+            this.render(); return;
+          case 'copy-code':
+            navigator.clipboard?.writeText(this.onlineCode).then(() => { this.setToast(`📋 Kode room ${this.onlineCode} disalin!`); this.render(); }).catch(() => {});
+            return;
+          case 'swap-team': {
+            const lp = this.onlineLobby.find((p) => p.id === el.dataset.id);
+            if (lp) { lp.team = lp.team === 0 ? 1 : 0; this.syncOnlineLobby(); this.render(); }
+            return;
+          }
+          case 'remove-bot':
+            this.onlineLobby = this.onlineLobby.filter((p) => p.id !== el.dataset.id);
+            this.syncOnlineLobby(); this.render(); return;
+          case 'add-online-bot': {
+            const maxSlots = this.onlineMode === '1v1' ? 2 : 4;
+            if (this.onlineLobby.length >= maxSlots) return;
+            const t0 = this.onlineLobby.filter((p) => p.team === 0).length;
+            const t1 = this.onlineLobby.filter((p) => p.team === 1).length;
+            const team: 0 | 1 = this.onlineMode === 'expedition' ? 0 : t0 <= t1 ? 0 : 1;
+            const bid = `bot-${Date.now().toString(36).slice(-4)}`;
+            const bColors = ['#f97316', '#22c55e', '#0ea5e9', '#ec4899'];
+            const color = bColors[this.onlineLobby.length % bColors.length];
+            this.onlineLobby.push({
+              id: bid, name: `Bot ${this.onlineLobby.length + 1}`, isHost: false, isBot: true, botDifficulty: 'normal', team, color, connected: true,
+              config: { id: bid, name: `Bot ${this.onlineLobby.length + 1}`, team, isBot: true, botDifficulty: 'normal', color, hatColor: '#fde047', weaponItem: 'bom_semangka', armorItem: 'rompi_kulit', hat: 'bandana', wing: 'fairy', pet: 'bee', forgeLevel: 1, atkBonus: 32, defBonus: 20, maxHp: 980 },
+            });
+            this.syncOnlineLobby(); this.render(); return;
+          }
+          case 'create-room': {
+            const myCfg = this.makeMyAntConfig(this.myPlayerId, 0);
             this.mp.hostRoom(this.myPlayerId, this.myName, this.profile.bodyColor).then((code) => {
               this.onlineCode = code; this.onlineHostId = this.myPlayerId;
-              this.onlineLobby = [{ id: this.myPlayerId, name: this.myName, isHost: true, isBot: false, botDifficulty: 'normal', team: 0, color: this.profile.bodyColor, connected: true }];
+              this.onlineLobby = [{ id: this.myPlayerId, name: this.myName, isHost: true, isBot: false, botDifficulty: 'normal', team: 0, color: this.profile.bodyColor, connected: true, config: myCfg }];
+              this.syncOnlineLobby();
               this.render();
             }).catch(() => {});
             return;
-          case 'join-room':
-            this.mp.joinRoom(this.joinCode, this.myPlayerId, this.myName, '#0ea5e9').then(() => { this.onlineCode = normalizeRoomCode(this.joinCode); this.render(); }).catch(() => {});
+          }
+          case 'join-room': {
+            const myCfg = this.makeMyAntConfig(this.myPlayerId, 1);
+            this.mp.joinRoom(this.joinCode, this.myPlayerId, this.myName, this.profile.bodyColor, myCfg).then(() => { this.onlineCode = normalizeRoomCode(this.joinCode); this.render(); }).catch(() => {});
             return;
+          }
           case 'start-online':
-            if (this.mp.role === 'host' && this.onlineLobby.length === 2) {
+            if (this.mp.role === 'host') {
               const seed = Math.floor(Math.random() * 999999);
-              const ants: AntConfig[] = this.onlineLobby.map((p, i) => ({ id: p.id, name: p.name, team: (i === 0 ? 0 : 1) as 0 | 1, isBot: false, botDifficulty: 'normal', color: i === 0 ? p.color || '#f97316' : '#0ea5e9', hatColor: i === 0 ? '#fde047' : '#a7f3d0' }));
-              this.isOnline = true; this.isBossBattle = false; this.activeStage = null;
-              this.mp.send({ type: 'START_MATCH', mapId: this.selectedMap, seed, ants });
-              this.initMatch(this.selectedMap, seed, ants);
+              const ants: AntConfig[] = this.onlineLobby.map((p) => {
+                const base = p.id === this.myPlayerId
+                  ? this.makeMyAntConfig(this.myPlayerId, p.team)
+                  : p.config
+                    ? { ...p.config, id: p.id, name: p.name, team: p.team, isBot: p.isBot }
+                    : { id: p.id, name: p.name, team: p.team, isBot: p.isBot, botDifficulty: p.botDifficulty, color: p.color, hatColor: '#fde047', weaponItem: 'ketapel_kayu' as WeaponItemId, armorItem: 'tunik_daun' as ArmorId };
+                return base;
+              });
+              let mapForMatch: MapId = this.selectedMap;
+              let stageNum: number | undefined;
+              if (this.onlineMode === 'expedition') {
+                const stage = EXPEDITION_STAGES.find((x) => x.stage === this.onlineStage) ?? EXPEDITION_STAGES[0];
+                mapForMatch = stage.mapId;
+                stageNum = stage.stage;
+                ants.push({
+                  id: 'boss', name: stage.bossName, team: 1, isBot: true, isBoss: true, botDifficulty: stage.difficulty,
+                  color: stage.bossColor, hatColor: '#fde047', hat: 'crown', wing: 'fire', pet: 'none',
+                  forgeLevel: stage.stage, atkBonus: 20 + stage.stage * 10, defBonus: 12 + stage.stage * 5, maxHp: stage.bossHp,
+                });
+              }
+              this.isOnline = true;
+              this.isBossBattle = this.onlineMode === 'expedition';
+              this.activeStage = stageNum ?? null;
+              this.mp.send({ type: 'START_MATCH', mapId: mapForMatch, mode: this.onlineMode, stageNum, seed, ants });
+              this.initMatch(mapForMatch, seed, ants);
             }
             return;
           case 'leave-room': this.mp.destroy(); this.onlineCode = ''; this.onlineLobby = []; this.render(); return;

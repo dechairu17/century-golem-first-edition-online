@@ -504,6 +504,8 @@ export const QUESTS: QuestDef[] = [
 ];
 
 export const BODY_COLORS: Array<{ hex: string; label: string }> = [
+  { hex: '#ec4899', label: 'Pink' },
+  { hex: '#f472b6', label: 'Sakura' },
   { hex: '#ef4444', label: 'Merah' },
   { hex: '#f97316', label: 'Oranye' },
   { hex: '#eab308', label: 'Emas' },

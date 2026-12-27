@@ -1,5 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import type { ArenaNetMessage, AttackModeId, BubbleId, ItemId, LobbyPlayer, MapId, ShotCommand, WeaponId } from '../game/types';
+import type { AntConfig, ArenaNetMessage, AttackModeId, BubbleId, ItemId, LobbyPlayer, MapId, OnlineMode, ShotCommand, WeaponId } from '../game/types';
 import { getSupabaseClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 export { isSupabaseConfigured };
@@ -25,7 +25,7 @@ interface Envelope {
 
 export interface ArenaNetCallbacks {
   onStatus: (status: 'idle' | 'connecting' | 'connected' | 'error', message?: string) => void;
-  onLobbySync: (roomCode: string, mapId: MapId, players: LobbyPlayer[], hostId: string, started: boolean) => void;
+  onLobbySync: (roomCode: string, mapId: MapId, mode: OnlineMode, stageNum: number, players: LobbyPlayer[], hostId: string, started: boolean) => void;
   onStartMatch: (msg: Extract<ArenaNetMessage, { type: 'START_MATCH' }>) => void;
   onMoveUpdate: (msg: Extract<ArenaNetMessage, { type: 'MOVE_UPDATE' }>) => void;
   onUseItem: (playerId: string, itemId: ItemId) => void;
@@ -34,7 +34,7 @@ export interface ArenaNetCallbacks {
   onFire: (shot: ShotCommand) => void;
   onTurnSync: (msg: Extract<ArenaNetMessage, { type: 'TURN_SYNC' }>) => void;
   onChat?: (playerId: string, text: string, bubble: BubbleId) => void;
-  onGuestConnected: (playerId: string, name: string, color: string) => void;
+  onGuestConnected: (playerId: string, name: string, color: string, config?: AntConfig) => void;
   onGuestDisconnected: (playerId: string) => void;
   onKicked: (reason: string) => void;
 }
@@ -113,7 +113,7 @@ export class ArenaMultiplayer {
     });
   }
 
-  public joinRoom(rawCode: string, playerId: string, name: string, color: string): Promise<void> {
+  public joinRoom(rawCode: string, playerId: string, name: string, color: string, config?: AntConfig): Promise<void> {
     this.destroy();
     if (!isSupabaseConfigured()) {
       return Promise.reject(new Error('Supabase belum dikonfigurasi.'));
@@ -161,7 +161,7 @@ export class ArenaMultiplayer {
           await ch.track({ playerId, name, color, role: 'guest' }).catch(() => {});
           const sendHello = () => {
             attempts++;
-            this.send({ type: 'HELLO', playerId, name, color });
+            this.send({ type: 'HELLO', playerId, name, color, config });
             if (attempts >= 7 && !settled) {
               stop();
               settled = true;
@@ -191,11 +191,11 @@ export class ArenaMultiplayer {
       case 'HELLO':
         if (this.role === 'host') {
           this.knownGuests.add(msg.playerId);
-          this.cb.onGuestConnected(msg.playerId, msg.name, msg.color);
+          this.cb.onGuestConnected(msg.playerId, msg.name, msg.color, msg.config);
         }
         break;
       case 'LOBBY_SYNC':
-        this.cb.onLobbySync(msg.roomCode, msg.mapId, msg.players, msg.hostId, msg.started);
+        this.cb.onLobbySync(msg.roomCode, msg.mapId, msg.mode ?? '1v1', msg.stageNum ?? 1, msg.players, msg.hostId, msg.started);
         break;
       case 'START_MATCH':
         this.cb.onStartMatch(msg);

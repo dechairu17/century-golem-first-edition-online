@@ -59,6 +59,8 @@ export type ItemId = 'teleport' | 'heal';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
+export type OnlineMode = '1v1' | '2v2' | 'expedition';
+
 export type AntExpression = 'idle' | 'aim' | 'happy' | 'hurt' | 'ko';
 
 export type HubScreen =
@@ -267,6 +269,7 @@ export interface LobbyPlayer {
   team: 0 | 1;
   color: string;
   connected: boolean;
+  config?: AntConfig;
 }
 
 export interface MatchResult {
@@ -282,9 +285,9 @@ export interface MatchResult {
 }
 
 export type ArenaNetMessage =
-  | { type: 'HELLO'; playerId: string; name: string; color: string }
-  | { type: 'LOBBY_SYNC'; roomCode: string; mapId: MapId; players: LobbyPlayer[]; hostId: string; started: boolean }
-  | { type: 'START_MATCH'; mapId: MapId; seed: number; ants: AntConfig[] }
+  | { type: 'HELLO'; playerId: string; name: string; color: string; config?: AntConfig }
+  | { type: 'LOBBY_SYNC'; roomCode: string; mapId: MapId; mode: OnlineMode; stageNum: number; players: LobbyPlayer[]; hostId: string; started: boolean }
+  | { type: 'START_MATCH'; mapId: MapId; mode: OnlineMode; stageNum?: number; seed: number; ants: AntConfig[] }
   | { type: 'MOVE_UPDATE'; playerId: string; x: number; y: number; facing: 1 | -1; angle: number; energy: number }
   | { type: 'USE_ITEM'; playerId: string; itemId: ItemId }
   | { type: 'SET_WEAPON'; playerId: string; weapon: WeaponId }

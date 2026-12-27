@@ -242,6 +242,7 @@ export interface AntState {
   powActive: boolean;
   weapon: WeaponId;
   attackMode: AttackModeId;
+  attackCombo: AttackModeId[];
   lastPower: number | null;
   usedItems: ItemId[];
   teleportActive: boolean;
@@ -262,6 +263,7 @@ export interface ShotCommand {
   power: number;
   weapon: WeaponId;
   attackMode: AttackModeId;
+  attackCombo?: AttackModeId[];
   isTeleport: boolean;
   isPow: boolean;
   forgeLevel: number;

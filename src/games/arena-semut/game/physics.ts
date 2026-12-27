@@ -3,8 +3,8 @@ import type { AttackModeDef, AttackModeId, ItemDef, ItemId, MapId, WeaponDef, We
 export const WORLD_W = 1200;
 export const WORLD_H = 680;
 export const GRAVITY = 460; // px/s^2
-export const WIND_ACCEL = 42; // px/s^2 per wind unit
-export const MAX_LAUNCH_SPEED = 860; // px/s at 100% power
+export const WIND_ACCEL = 15; // gentle realistic wind curve (was 42!)
+export const MAX_LAUNCH_SPEED = 850; // px/s at 100% power
 export const ANT_RADIUS = 16;
 
 // Classic 240 Energy Economy: walking & attack modes share one tactical pool
@@ -66,69 +66,17 @@ export const ATTACK_MODES: AttackModeDef[] = [
     desc: 'Tembakan standar tanpa biaya energi.',
   },
   {
-    id: 'pow10',
-    name: 'Daya +10%',
-    shortLabel: '+10%',
-    energyCost: 50,
-    damageMul: 1.1,
-    shots: 1,
+    id: 'triple',
+    name: 'Beruntun +2',
+    shortLabel: '+2',
+    energyCost: 110,
+    damageMul: 0.48,
+    shots: 3,
     simultaneous: 1,
     spreadDeg: 0,
-    icon: '✨',
-    accent: '#10b981',
-    desc: 'Naikkan damage +10%.',
-  },
-  {
-    id: 'pow20',
-    name: 'Daya +20%',
-    shortLabel: '+20%',
-    energyCost: 55,
-    damageMul: 1.2,
-    shots: 1,
-    simultaneous: 1,
-    spreadDeg: 0,
-    icon: '💪',
-    accent: '#22c55e',
-    desc: 'Naikkan damage +20%.',
-  },
-  {
-    id: 'pow30',
-    name: 'Daya +30%',
-    shortLabel: '+30%',
-    energyCost: 70,
-    damageMul: 1.3,
-    shots: 1,
-    simultaneous: 1,
-    spreadDeg: 0,
-    icon: '🔥',
-    accent: '#f59e0b',
-    desc: 'Naikkan damage +30%.',
-  },
-  {
-    id: 'pow40',
-    name: 'Daya +40%',
-    shortLabel: '+40%',
-    energyCost: 80,
-    damageMul: 1.4,
-    shots: 1,
-    simultaneous: 1,
-    spreadDeg: 0,
-    icon: '⚡',
-    accent: '#f97316',
-    desc: 'Naikkan damage +40%.',
-  },
-  {
-    id: 'pow50',
-    name: 'Daya +50%',
-    shortLabel: '+50%',
-    energyCost: 85,
-    damageMul: 1.5,
-    shots: 1,
-    simultaneous: 1,
-    spreadDeg: 0,
-    icon: '💥',
-    accent: '#ef4444',
-    desc: 'Naikkan damage +50%.',
+    icon: '×3',
+    accent: '#a855f7',
+    desc: 'Tambah 2 peluru beruntun! Bisa di-combo.',
   },
   {
     id: 'double',
@@ -141,25 +89,12 @@ export const ATTACK_MODES: AttackModeDef[] = [
     spreadDeg: 0,
     icon: '×2',
     accent: '#d946ef',
-    desc: '2 tembakan beruntun (65% damage/peluru).',
-  },
-  {
-    id: 'triple',
-    name: 'Beruntun +2',
-    shortLabel: '+2',
-    energyCost: 110,
-    damageMul: 0.48,
-    shots: 3,
-    simultaneous: 1,
-    spreadDeg: 0,
-    icon: '×3',
-    accent: '#a855f7',
-    desc: '3 tembakan beruntun (48% damage/peluru).',
+    desc: 'Tambah 1 peluru beruntun! Bisa di-combo.',
   },
   {
     id: 'spread3',
     name: 'Sebar 3',
-    shortLabel: 'Sebar 3',
+    shortLabel: 'Sebar',
     energyCost: 110,
     damageMul: 0.42,
     shots: 1,
@@ -167,9 +102,110 @@ export const ATTACK_MODES: AttackModeDef[] = [
     spreadDeg: 8,
     icon: '🌟',
     accent: '#06b6d4',
-    desc: '3 peluru menyebar lebar bersamaan.',
+    desc: 'Tembak 3 peluru menyebar sekaligus.',
+  },
+  {
+    id: 'pow50',
+    name: 'Daya +50%',
+    shortLabel: '+50%',
+    energyCost: 85,
+    damageMul: 1.5,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '💥',
+    accent: '#ef4444',
+    desc: 'Bonus damage +50%! Bisa di-combo.',
+  },
+  {
+    id: 'pow40',
+    name: 'Daya +40%',
+    shortLabel: '+40%',
+    energyCost: 80,
+    damageMul: 1.4,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '⚡',
+    accent: '#f97316',
+    desc: 'Bonus damage +40%! Bisa di-combo.',
+  },
+  {
+    id: 'pow30',
+    name: 'Daya +30%',
+    shortLabel: '+30%',
+    energyCost: 70,
+    damageMul: 1.3,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '🔥',
+    accent: '#f59e0b',
+    desc: 'Bonus damage +30%! Bisa di-combo.',
+  },
+  {
+    id: 'pow20',
+    name: 'Daya +20%',
+    shortLabel: '+20%',
+    energyCost: 55,
+    damageMul: 1.2,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '💪',
+    accent: '#22c55e',
+    desc: 'Bonus damage +20%! Bisa di-combo.',
+  },
+  {
+    id: 'pow10',
+    name: 'Daya +10%',
+    shortLabel: '+10%',
+    energyCost: 50,
+    damageMul: 1.1,
+    shots: 1,
+    simultaneous: 1,
+    spreadDeg: 0,
+    icon: '✨',
+    accent: '#10b981',
+    desc: 'Bonus damage +10%! Bisa di-combo.',
   },
 ];
+
+/** Combine stacked combo attack chips into total extra shots, spread, energy cost, and damage multiplier! */
+export function resolveAttackCombo(combo: AttackModeId[]): {
+  energyCost: number;
+  damageMul: number;
+  shots: number;
+  simultaneous: number;
+  spreadDeg: number;
+} {
+  if (!combo || combo.length === 0) {
+    return { energyCost: 0, damageMul: 1, shots: 1, simultaneous: 1, spreadDeg: 0 };
+  }
+  let energyCost = 0;
+  let extraShots = 0;
+  let bonusPct = 0;
+  let simultaneous = 1;
+  let spreadDeg = 0;
+  for (const id of combo) {
+    const def = getAttackMode(id);
+    energyCost += def.energyCost;
+    if (id === 'double') extraShots += 1;
+    else if (id === 'triple') extraShots += 2;
+    else if (id === 'spread3') {
+      simultaneous = 3;
+      spreadDeg = 8;
+    } else if (def.damageMul > 1) {
+      bonusPct += def.damageMul - 1;
+    }
+  }
+  // Balance multi-shot combos slightly while keeping them super rewarding!
+  const totalShots = 1 + extraShots;
+  const multiScale = totalShots === 1 ? 1 : totalShots === 2 ? 0.72 : totalShots === 3 ? 0.56 : 0.46;
+  const spreadScale = simultaneous > 1 ? 0.5 : 1;
+  const damageMul = (1 + bonusPct) * multiScale * spreadScale;
+  return { energyCost, damageMul, shots: totalShots, simultaneous, spreadDeg };
+}
 
 const MODE_LOOKUP = new Map<AttackModeId, AttackModeDef>(ATTACK_MODES.map((m) => [m.id, m]));
 
@@ -263,45 +299,50 @@ export function generateMapMask(mapId: MapId, seed: number): Uint8Array {
   const rng = mulberry32(seed);
   const mask = new Uint8Array(WORLD_W * WORLD_H);
   const phase1 = rng() * Math.PI * 2;
-  const phase2 = rng() * Math.PI * 2;
 
+  // Classic 2D battleground height silhouettes with clear open bottom chasms so the AI backdrop shines!
   for (let x = 0; x < WORLD_W; x++) {
     const nx = x / WORLD_W;
-    // Leave voids on far edges for classic ring-out falls!
-    if (nx < 0.05 || nx > 0.95) continue;
+    if (nx < 0.04 || nx > 0.96) continue;
 
     let topY = WORLD_H;
-    let bottomY = WORLD_H - 18;
+    let bottomY = WORLD_H;
 
     if (mapId === 'meadow') {
-      topY =
-        420 +
-        Math.sin(nx * Math.PI * 2.2 + phase1) * 50 +
-        Math.cos(nx * Math.PI * 5.0 + phase2) * 20 -
-        Math.sin(nx * Math.PI) * 38;
-      bottomY = WORLD_H - 18 - Math.abs(nx - 0.5) * 70;
-    } else if (mapId === 'canyon') {
-      if (nx > 0.37 && nx < 0.63) {
-        // Thin destructible skybridge!
-        topY = 428 + Math.sin(nx * Math.PI * 8) * 9;
-        bottomY = topY + 56;
+      if (nx > 0.38 && nx < 0.62) {
+        // Raised grassy mid-island with airy bottom arch
+        topY = 398 + Math.sin(nx * Math.PI * 6) * 14;
+        bottomY = topY + 120;
       } else {
-        const side = nx <= 0.37 ? nx / 0.37 : (1 - nx) / 0.37;
-        topY = 335 + side * 44 + Math.sin(nx * Math.PI * 6 + phase1) * 18;
-        bottomY = WORLD_H - 18;
+        topY = 442 + Math.sin(nx * Math.PI * 4 + phase1) * 28;
+        bottomY = WORLD_H - 68;
+      }
+    } else if (mapId === 'canyon') {
+      // Dramatic twin sandstone cliff mesas + narrow rock pillar (classic desert chasm!)
+      if (nx >= 0.31 && nx <= 0.69) {
+        if (Math.abs(nx - 0.5) < 0.065) {
+          topY = 415 + Math.cos(nx * Math.PI * 10) * 12;
+          bottomY = WORLD_H - 40;
+        } else {
+          continue; // wide glowing crystal chasm visible behind!
+        }
+      } else {
+        topY = 425 + Math.sin(nx * Math.PI * 6 + phase1) * 22;
+        bottomY = WORLD_H - 48;
       }
     } else {
+      // Balanced floating mushroom terraces
       const step = Math.floor(nx * 5);
-      const heights = [438, 372, 325, 378, 442];
-      topY = heights[Math.min(4, step)] + Math.sin(nx * Math.PI * 10 + phase1) * 12;
-      bottomY = topY + (step === 2 ? 150 : 200);
+      const heights = [455, 395, 355, 405, 458];
+      topY = heights[Math.min(4, step)] + Math.sin(nx * Math.PI * 10 + phase1) * 10;
+      bottomY = topY + 128;
       if (Math.abs(nx - 0.2) < 0.015 || Math.abs(nx - 0.8) < 0.015) {
         continue;
       }
     }
 
-    const ty = Math.max(200, Math.min(WORLD_H - 60, Math.floor(topY)));
-    const by = Math.max(ty + 28, Math.min(WORLD_H - 8, Math.floor(bottomY)));
+    const ty = Math.max(240, Math.min(WORLD_H - 110, Math.floor(topY)));
+    const by = Math.max(ty + 46, Math.min(WORLD_H - 22, Math.floor(bottomY)));
     for (let y = ty; y <= by; y++) {
       mask[y * WORLD_W + x] = 1;
     }

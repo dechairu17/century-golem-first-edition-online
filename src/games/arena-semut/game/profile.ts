@@ -1,8 +1,12 @@
 import {
   ARMOR_CATALOG,
   BODY_COLORS,
+  BUBBLE_CATALOG,
+  GLASSES_CATALOG,
   HAT_CATALOG,
   MATERIAL_CATALOG,
+  MOUTH_CATALOG,
+  PANTS_CATALOG,
   PET_CATALOG,
   STONE_ORDER,
   WEAPON_CATALOG,
@@ -12,9 +16,13 @@ import {
 } from './catalog';
 import type {
   ArmorId,
+  BubbleId,
   CurrencyKind,
+  GlassesId,
   HatId,
   MaterialId,
+  MouthId,
+  PantsId,
   PetId,
   PlayerProfile,
   WeaponItemId,
@@ -44,12 +52,20 @@ export function defaultProfile(): PlayerProfile {
     bodyColor: '#f97316',
     equippedWeapon: 'ketapel_kayu',
     equippedArmor: 'tunik_daun',
+    equippedPants: 'celana_kain',
     hat: 'explorer',
+    glasses: 'none',
+    mouth: 'senyum',
+    bubble: 'klasik',
     wing: 'fairy',
     pet: 'ladybug',
     ownedWeapons: ['ketapel_kayu', 'biji_ek'],
     ownedArmors: ['tunik_daun'],
+    ownedPants: ['celana_kain'],
     ownedHats: ['explorer'],
+    ownedGlasses: ['none'],
+    ownedMouths: ['senyum'],
+    ownedBubbles: ['klasik'],
     ownedWings: ['none', 'fairy'],
     ownedPets: ['none', 'ladybug'],
     weaponLevels: { ketapel_kayu: 0, biji_ek: 0 },
@@ -83,7 +99,11 @@ export function loadProfile(): PlayerProfile {
       ...parsed,
       ownedWeapons: Array.isArray(parsed.ownedWeapons) ? Array.from(new Set([...base.ownedWeapons, ...parsed.ownedWeapons])) : base.ownedWeapons,
       ownedArmors: Array.isArray(parsed.ownedArmors) ? Array.from(new Set([...base.ownedArmors, ...parsed.ownedArmors])) : base.ownedArmors,
+      ownedPants: Array.isArray(parsed.ownedPants) ? Array.from(new Set([...base.ownedPants, ...parsed.ownedPants])) : base.ownedPants,
       ownedHats: Array.isArray(parsed.ownedHats) ? Array.from(new Set([...base.ownedHats, ...parsed.ownedHats])) : base.ownedHats,
+      ownedGlasses: Array.isArray(parsed.ownedGlasses) ? Array.from(new Set([...base.ownedGlasses, ...parsed.ownedGlasses])) : base.ownedGlasses,
+      ownedMouths: Array.isArray(parsed.ownedMouths) ? Array.from(new Set([...base.ownedMouths, ...parsed.ownedMouths])) : base.ownedMouths,
+      ownedBubbles: Array.isArray(parsed.ownedBubbles) ? Array.from(new Set([...base.ownedBubbles, ...parsed.ownedBubbles])) : base.ownedBubbles,
       ownedWings: Array.isArray(parsed.ownedWings) ? Array.from(new Set([...base.ownedWings, ...parsed.ownedWings])) : base.ownedWings,
       ownedPets: Array.isArray(parsed.ownedPets) ? Array.from(new Set([...base.ownedPets, ...parsed.ownedPets])) : base.ownedPets,
       weaponLevels: { ...base.weaponLevels, ...(parsed.weaponLevels ?? {}) },
@@ -225,6 +245,50 @@ export function buyWing(p: PlayerProfile, id: WingId): { ok: boolean; msg: strin
   p.ownedWings.push(id);
   p.wing = id;
   saveProfile(p);
+  return { ok: true, msg: `Berhasil membeli ${def.name}!` };
+}
+
+export function buyPants(p: PlayerProfile, id: PantsId): { ok: boolean; msg: string } {
+  const def = PANTS_CATALOG[id];
+  if (p.ownedPants.includes(id)) {
+    p.equippedPants = id; saveProfile(p);
+    return { ok: true, msg: `${def.name} dipakai!` };
+  }
+  if (!spend(p, def.currency, def.price)) return { ok: false, msg: 'Saldo tidak cukup!' };
+  p.ownedPants.push(id); p.equippedPants = id; saveProfile(p);
+  return { ok: true, msg: `Berhasil membeli & memakai ${def.name}!` };
+}
+
+export function buyGlasses(p: PlayerProfile, id: GlassesId): { ok: boolean; msg: string } {
+  const def = GLASSES_CATALOG[id];
+  if (p.ownedGlasses.includes(id)) {
+    p.glasses = id; saveProfile(p);
+    return { ok: true, msg: `${def.name} dipakai!` };
+  }
+  if (!spend(p, def.currency, def.price)) return { ok: false, msg: 'Saldo tidak cukup!' };
+  p.ownedGlasses.push(id); p.glasses = id; saveProfile(p);
+  return { ok: true, msg: `Berhasil membeli ${def.name}!` };
+}
+
+export function buyMouth(p: PlayerProfile, id: MouthId): { ok: boolean; msg: string } {
+  const def = MOUTH_CATALOG[id];
+  if (p.ownedMouths.includes(id)) {
+    p.mouth = id; saveProfile(p);
+    return { ok: true, msg: `${def.name} dipakai!` };
+  }
+  if (!spend(p, def.currency, def.price)) return { ok: false, msg: 'Saldo tidak cukup!' };
+  p.ownedMouths.push(id); p.mouth = id; saveProfile(p);
+  return { ok: true, msg: `Berhasil membeli ${def.name}!` };
+}
+
+export function buyBubble(p: PlayerProfile, id: BubbleId): { ok: boolean; msg: string } {
+  const def = BUBBLE_CATALOG[id];
+  if (p.ownedBubbles.includes(id)) {
+    p.bubble = id; saveProfile(p);
+    return { ok: true, msg: `${def.name} dipakai!` };
+  }
+  if (!spend(p, def.currency, def.price)) return { ok: false, msg: 'Saldo tidak cukup!' };
+  p.ownedBubbles.push(id); p.bubble = id; saveProfile(p);
   return { ok: true, msg: `Berhasil membeli ${def.name}!` };
 }
 

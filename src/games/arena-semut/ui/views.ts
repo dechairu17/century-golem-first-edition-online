@@ -1,11 +1,15 @@
 import {
   ARMOR_CATALOG,
   BODY_COLORS,
+  BUBBLE_CATALOG,
   CHARM_ORDER,
   EXPEDITION_STAGES,
   GEM_ORDER,
+  GLASSES_CATALOG,
   HAT_CATALOG,
   MATERIAL_CATALOG,
+  MOUTH_CATALOG,
+  PANTS_CATALOG,
   PET_CATALOG,
   QUESTS,
   STONE_ORDER,
@@ -21,11 +25,15 @@ import { MAPS } from '../game/physics';
 import type {
   ArmorId,
   BotDifficulty,
+  BubbleId,
   CurrencyKind,
+  GlassesId,
   HatId,
   LobbyPlayer,
   MapId,
   MaterialId,
+  MouthId,
+  PantsId,
   PetId,
   PlayerProfile,
   WeaponItemId,
@@ -33,9 +41,13 @@ import type {
 } from '../game/types';
 import {
   armorSvg,
+  bubbleSvg,
   currencyIcon,
+  glassesSvg,
   hatSvg,
   materialSvg,
+  mouthSvg,
+  pantsSvg,
   petSvg,
   renderAntHeroSvg,
   weaponSvg,
@@ -51,12 +63,16 @@ export interface ViewState {
   // Shop
   shopTab: 'weapon' | 'armor' | 'deco' | 'mat';
   shopFilter: 'all' | CurrencyKind;
+  // Bag
+  bagTab: 'gear' | 'style' | 'mat';
   // Forge
   forgeTab: 'enhance' | 'fuse' | 'smelt';
   forgeTarget: 'weapon' | 'armor';
   forgeStones: MaterialId[];
   forgeLuck: MaterialId | null;
   forgeProtect: boolean;
+  // Chat bubble preview text
+  hubChatText: string;
   // Arena lobby
   arenaTab: 'local' | 'host' | 'join';
   selectedMap: MapId;
@@ -239,7 +255,7 @@ export function renderShop(s: ViewState): string {
       })
       .join('');
   } else if (s.shopTab === 'armor') {
-    cards = (Object.keys(ARMOR_CATALOG) as ArmorId[])
+    const armorCards = (Object.keys(ARMOR_CATALOG) as ArmorId[])
       .map((id) => ARMOR_CATALOG[id])
       .filter((a) => passFilter(a.currency))
       .map((a) => {
@@ -249,14 +265,31 @@ export function renderShop(s: ViewState): string {
           <div class="as-item-card-title">${a.name}</div>
           <div class="as-item-art-box">${armorSvg(a.id, 60)}</div>
           <div class="as-item-stars">${starsText(a.stars)}</div>
-          <div class="as-item-stats">DEF +${a.def} · HP +${a.hp}<br>ATK +${a.atk} · LUCK +${a.luck}</div>
+          <div class="as-item-stats">Zirah · DEF +${a.def}<br>HP +${a.hp} · ATK +${a.atk}</div>
           <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(a.currency, 16)} ${a.price}`}</div>
           <button class="as-buy-btn ${equipped ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-armor" data-id="${a.id}">
             ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}
           </button>
         </div>`;
-      })
-      .join('');
+      });
+    const pantsCards = (Object.keys(PANTS_CATALOG) as PantsId[])
+      .map((id) => PANTS_CATALOG[id])
+      .filter((pt) => passFilter(pt.currency))
+      .map((pt) => {
+        const owned = s.profile.ownedPants.includes(pt.id);
+        const equipped = s.profile.equippedPants === pt.id;
+        return `<div class="as-item-card">
+          <div class="as-item-card-title">${pt.name}</div>
+          <div class="as-item-art-box">${pantsSvg(pt.id, 58)}</div>
+          <div class="as-item-stars">${starsText(pt.stars)}</div>
+          <div class="as-item-stats">Celana · DEF +${pt.bonusDef}<br>HP +${pt.bonusHp} · ATK +${pt.bonusAtk}</div>
+          <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(pt.currency, 16)} ${pt.price}`}</div>
+          <button class="as-buy-btn ${equipped ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-pants" data-id="${pt.id}">
+            ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}
+          </button>
+        </div>`;
+      });
+    cards = [...armorCards, ...pantsCards].join('');
   } else if (s.shopTab === 'deco') {
     const hats = (Object.keys(HAT_CATALOG) as HatId[])
       .map((id) => HAT_CATALOG[id])
@@ -271,6 +304,52 @@ export function renderShop(s: ViewState): string {
           <div class="as-item-stats">Topi · ATK +${h.bonusAtk}<br>DEF +${h.bonusDef} · HP +${h.bonusHp}</div>
           <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(h.currency, 16)} ${h.price}`}</div>
           <button class="as-buy-btn ${eq ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-hat" data-id="${h.id}">${eq ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}</button>
+        </div>`;
+      });
+    const glasses = (Object.keys(GLASSES_CATALOG) as GlassesId[])
+      .filter((id) => id !== 'none')
+      .map((id) => GLASSES_CATALOG[id])
+      .filter((g) => passFilter(g.currency))
+      .map((g) => {
+        const owned = s.profile.ownedGlasses.includes(g.id);
+        const eq = s.profile.glasses === g.id;
+        return `<div class="as-item-card">
+          <div class="as-item-card-title">${g.name}</div>
+          <div class="as-item-art-box">${glassesSvg(g.id, 56)}</div>
+          <div class="as-item-stars">${starsText(g.stars)}</div>
+          <div class="as-item-stats">Kacamata · ATK +${g.bonusAtk}<br>DEF +${g.bonusDef} · HP +${g.bonusHp}</div>
+          <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(g.currency, 16)} ${g.price}`}</div>
+          <button class="as-buy-btn ${eq ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-glasses" data-id="${g.id}">${eq ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}</button>
+        </div>`;
+      });
+    const mouths = (Object.keys(MOUTH_CATALOG) as MouthId[])
+      .map((id) => MOUTH_CATALOG[id])
+      .filter((m) => passFilter(m.currency))
+      .map((m) => {
+        const owned = s.profile.ownedMouths.includes(m.id);
+        const eq = s.profile.mouth === m.id;
+        return `<div class="as-item-card">
+          <div class="as-item-card-title">${m.name}</div>
+          <div class="as-item-art-box">${mouthSvg(m.id, 56)}</div>
+          <div class="as-item-stars">${starsText(m.stars)}</div>
+          <div class="as-item-stats">Mulut · ATK +${m.bonusAtk}<br>DEF +${m.bonusDef} · HP +${m.bonusHp}</div>
+          <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(m.currency, 16)} ${m.price}`}</div>
+          <button class="as-buy-btn ${eq ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-mouth" data-id="${m.id}">${eq ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}</button>
+        </div>`;
+      });
+    const bubbles = (Object.keys(BUBBLE_CATALOG) as BubbleId[])
+      .map((id) => BUBBLE_CATALOG[id])
+      .filter((b) => passFilter(b.currency))
+      .map((b) => {
+        const owned = s.profile.ownedBubbles.includes(b.id);
+        const eq = s.profile.bubble === b.id;
+        return `<div class="as-item-card">
+          <div class="as-item-card-title">${b.name}</div>
+          <div class="as-item-art-box">${bubbleSvg(b.id, 56)}</div>
+          <div class="as-item-stars">${starsText(b.stars)}</div>
+          <div class="as-item-stats">Balon Chat · DEF +${b.bonusDef}<br>ATK +${b.bonusAtk} · HP +${b.bonusHp}</div>
+          <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(b.currency, 16)} ${b.price}`}</div>
+          <button class="as-buy-btn ${eq ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-bubble" data-id="${b.id}">${eq ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}</button>
         </div>`;
       });
     const wings = (Object.keys(WING_CATALOG) as WingId[])
@@ -305,7 +384,7 @@ export function renderShop(s: ViewState): string {
           <button class="as-buy-btn ${eq ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-pet" data-id="${p.id}">${eq ? '✓ Dipakai' : owned ? 'Pakai' : 'Beli'}</button>
         </div>`;
       });
-    cards = [...hats, ...wings, ...pets].join('');
+    cards = [...hats, ...glasses, ...mouths, ...bubbles, ...wings, ...pets].join('');
   } else {
     cards = [...STONE_ORDER, ...GEM_ORDER, ...CHARM_ORDER]
       .map((id) => MATERIAL_CATALOG[id])
@@ -327,8 +406,8 @@ export function renderShop(s: ViewState): string {
   const body = `
     <div class="as-tabs-bar">
       <button class="as-subtab ${s.shopTab === 'weapon' ? 'active' : ''}" data-as="shop-tab" data-tab="weapon">⚔️ Senjata</button>
-      <button class="as-subtab ${s.shopTab === 'armor' ? 'active' : ''}" data-as="shop-tab" data-tab="armor">🛡️ Baju / Set</button>
-      <button class="as-subtab ${s.shopTab === 'deco' ? 'active' : ''}" data-as="shop-tab" data-tab="deco">👑 Hiasan & Pet</button>
+      <button class="as-subtab ${s.shopTab === 'armor' ? 'active' : ''}" data-as="shop-tab" data-tab="armor">🛡️ Baju & Celana</button>
+      <button class="as-subtab ${s.shopTab === 'deco' ? 'active' : ''}" data-as="shop-tab" data-tab="deco">😎 Hiasan & Chat</button>
       <button class="as-subtab ${s.shopTab === 'mat' ? 'active' : ''}" data-as="shop-tab" data-tab="mat">💎 Bahan & Jimat</button>
     </div>
     <div class="as-shop-layout">
@@ -492,65 +571,115 @@ export function renderForge(s: ViewState): string {
   return windowShell('⚒️ Bengkel Tempa', body, s.profile, s.toast, s.toastErr);
 }
 
-// ==================== 4. TAS & KOSTUM (BAG / WARDROBE) ====================
+// ==================== 4. CHARACTER SHEET (FLANKING SLOTS) & TAS ====================
 export function renderBag(s: ViewState): string {
-  const weapons = s.profile.ownedWeapons
-    .map((id) => {
-      const w = WEAPON_CATALOG[id];
-      const lv = s.profile.weaponLevels[id] ?? 0;
-      const eq = s.profile.equippedWeapon === id;
-      return `<div class="as-item-card">
-        <div class="as-item-card-title">${w.name} +${lv}</div>
-        <div class="as-item-art-box">${weaponSvg(id, 58)}</div>
-        <div class="as-item-stats">ATK +${w.atk} · ${w.archetype.toUpperCase()}</div>
-        <button class="as-buy-btn ${eq ? 'equipped' : 'equip'}" data-as="buy-weapon" data-id="${id}">${eq ? '✓ Dipakai' : 'Pakai'}</button>
-      </div>`;
-    })
-    .join('');
+  const st = calcEquipmentStats(s.profile);
+  const bDef = BUBBLE_CATALOG[s.profile.bubble] ?? BUBBLE_CATALOG.klasik;
 
-  const armors = s.profile.ownedArmors
-    .map((id) => {
-      const a = ARMOR_CATALOG[id];
-      const lv = s.profile.armorLevels[id] ?? 0;
-      const eq = s.profile.equippedArmor === id;
-      return `<div class="as-item-card">
-        <div class="as-item-card-title">${a.name} +${lv}</div>
-        <div class="as-item-art-box">${armorSvg(id, 58)}</div>
-        <div class="as-item-stats">DEF +${a.def} · HP +${a.hp}</div>
-        <button class="as-buy-btn ${eq ? 'equipped' : 'equip'}" data-as="buy-armor" data-id="${id}">${eq ? '✓ Dipakai' : 'Pakai'}</button>
-      </div>`;
-    })
-    .join('');
-
-  const body = `
-    <div class="as-shop-layout">
-      <div class="as-parchment" style="gap:12px">
-        <div style="font-family:'Baloo 2',sans-serif;font-size:16px;font-weight:800;color:#7c2d12">⚔️ Senjata Dimiliki</div>
-        <div class="as-shop-grid">${weapons}</div>
-        <div style="font-family:'Baloo 2',sans-serif;font-size:16px;font-weight:800;color:#7c2d12">🛡️ Baju / Armor Dimiliki</div>
-        <div class="as-shop-grid">${armors}</div>
-        <div class="as-custom-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
-          <label class="field-label">Topi
-            <select class="field-select" id="as-bag-hat">
-              ${s.profile.ownedHats.map((id) => `<option value="${id}" ${s.profile.hat === id ? 'selected' : ''}>${HAT_CATALOG[id].name}</option>`).join('')}
-            </select>
-          </label>
-          <label class="field-label">Sayap
-            <select class="field-select" id="as-bag-wing">
-              ${s.profile.ownedWings.map((id) => `<option value="${id}" ${s.profile.wing === id ? 'selected' : ''}>${WING_CATALOG[id].name}</option>`).join('')}
-            </select>
-          </label>
-          <label class="field-label">Pet
-            <select class="field-select" id="as-bag-pet">
-              ${s.profile.ownedPets.map((id) => `<option value="${id}" ${s.profile.pet === id ? 'selected' : ''}>${PET_CATALOG[id].name}</option>`).join('')}
-            </select>
-          </label>
-        </div>
-      </div>
-      ${heroPreviewPane(s, true)}
+  const slotBox = (label: string, iconHtml: string, sub?: string) => `
+    <div class="as-eq-slot" title="${label}">
+      ${iconHtml}
+      <span>${sub ?? label}</span>
     </div>
   `;
-  return windowShell('🎒 Tas & Kostum', body, s.profile, s.toast, s.toastErr);
+
+  const charSheet = `
+    <div class="as-parchment" style="gap:10px">
+      <div class="as-doll-grid">
+        <div class="as-doll-col">
+          ${slotBox('Topi', hatSvg(s.profile.hat, 36), 'Topi')}
+          ${slotBox('Kacamata', glassesSvg(s.profile.glasses, 36), 'Mata')}
+          ${slotBox('Mulut', mouthSvg(s.profile.mouth, 36), 'Mulut')}
+          ${slotBox('Zirah', armorSvg(s.profile.equippedArmor, 36), `Baju +${st.aLevel}`)}
+        </div>
+        <div class="as-doll-center">
+          <div class="as-bubble-preview" style="background:${bDef.bg};border-color:${bDef.border};color:${bDef.text}">
+            ${esc(s.hubChatText || 'Ayo bertempur!')}
+          </div>
+          ${renderAntHeroSvg(s.profile, 180)}
+          <div class="as-swatch-row">
+            ${BODY_COLORS.map((c) => `<button class="as-color-dot ${s.profile.bodyColor === c.hex ? 'active' : ''}" data-as="body-color" data-color="${c.hex}" title="${c.label}" style="background:${c.hex}"></button>`).join('')}
+          </div>
+        </div>
+        <div class="as-doll-col">
+          ${slotBox('Senjata', weaponSvg(s.profile.equippedWeapon, 36), `Senjata +${st.wLevel}`)}
+          ${slotBox('Celana', pantsSvg(s.profile.equippedPants, 36), 'Celana')}
+          ${slotBox('Sayap', wingSvg(s.profile.wing, 36), 'Sayap')}
+          ${slotBox('Pet', petSvg(s.profile.pet, 36), 'Pet')}
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;background:#fffbeb;border:2px solid #b45309;border-radius:12px;padding:6px 10px">
+        ${bubbleSvg(s.profile.bubble, 32)}
+        <input class="field-input" id="as-bubble-input" maxlength="24" value="${esc(s.hubChatText)}" placeholder="Ketik pesan balon chat..." style="padding:5px 8px;font-size:12px;flex:1" />
+      </div>
+
+      <div style="text-align:center;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;color:#7c2d12">
+        ${esc(s.myName)} · Lv.${s.profile.level} · <span style="color:#ea580c">Daya Juang ${st.combatPower}</span>
+      </div>
+
+      <div class="as-sheet-stats">
+        <span>⚔️ Serangan: <b>${st.atk}</b></span>
+        <span>🛡️ Pertahanan: <b>${st.def}</b></span>
+        <span>❤️ Nyawa Max: <b>${st.maxHp}</b></span>
+        <span>🍀 Hoki: <b>${st.luck}</b></span>
+        <span>🏆 Menang: <b>${s.profile.wins}</b></span>
+        <span>👑 Boss: <b>${s.profile.bossWins}</b></span>
+      </div>
+    </div>
+  `;
+
+  let rightCells = '';
+  if (s.bagTab === 'gear') {
+    const ws = s.profile.ownedWeapons.map((id) => {
+      const w = WEAPON_CATALOG[id]; const lv = s.profile.weaponLevels[id] ?? 0; const eq = s.profile.equippedWeapon === id;
+      return `<button class="as-inv-cell ${eq ? 'selected' : ''}" data-as="buy-weapon" data-id="${id}" title="${w.name}">${weaponSvg(id, 42)}<span>${w.name.replace('Mortir ', '').replace('Meriam ', '')}</span><span class="as-qty-badge">+${lv}</span></button>`;
+    });
+    const arm = s.profile.ownedArmors.map((id) => {
+      const a = ARMOR_CATALOG[id]; const lv = s.profile.armorLevels[id] ?? 0; const eq = s.profile.equippedArmor === id;
+      return `<button class="as-inv-cell ${eq ? 'selected' : ''}" data-as="buy-armor" data-id="${id}" title="${a.name}">${armorSvg(id, 42)}<span>${a.name.replace('Armor ', '').replace('Zirah ', '')}</span><span class="as-qty-badge">+${lv}</span></button>`;
+    });
+    const pts = s.profile.ownedPants.map((id) => {
+      const pt = PANTS_CATALOG[id]; const eq = s.profile.equippedPants === id;
+      return `<button class="as-inv-cell ${eq ? 'selected' : ''}" data-as="buy-pants" data-id="${id}" title="${pt.name}">${pantsSvg(id, 42)}<span>${pt.name.replace('Celana ', '').replace('Pelindung ', '')}</span>${eq ? '<span class="as-qty-badge">✓</span>' : ''}</button>`;
+    });
+    rightCells = [...ws, ...arm, ...pts].join('');
+  } else if (s.bagTab === 'style') {
+    const hs = s.profile.ownedHats.map((id) => `<button class="as-inv-cell ${s.profile.hat === id ? 'selected' : ''}" data-as="buy-hat" data-id="${id}">${hatSvg(id, 40)}<span>${HAT_CATALOG[id].name.split(' ')[0]}</span></button>`);
+    const gs = s.profile.ownedGlasses.map((id) => `<button class="as-inv-cell ${s.profile.glasses === id ? 'selected' : ''}" data-as="buy-glasses" data-id="${id}">${glassesSvg(id, 40)}<span>${GLASSES_CATALOG[id].name.replace('Kacamata ', '').replace('Tanpa ', 'Polos')}</span></button>`);
+    const ms = s.profile.ownedMouths.map((id) => `<button class="as-inv-cell ${s.profile.mouth === id ? 'selected' : ''}" data-as="buy-mouth" data-id="${id}">${mouthSvg(id, 40)}<span>${MOUTH_CATALOG[id].name.split(' ')[0]}</span></button>`);
+    const bs = s.profile.ownedBubbles.map((id) => `<button class="as-inv-cell ${s.profile.bubble === id ? 'selected' : ''}" data-as="buy-bubble" data-id="${id}">${bubbleSvg(id, 40)}<span>${BUBBLE_CATALOG[id].name.replace('Balon ', '')}</span></button>`);
+    const wgs = s.profile.ownedWings.map((id) => `<button class="as-inv-cell ${s.profile.wing === id ? 'selected' : ''}" data-as="buy-wing" data-id="${id}">${wingSvg(id, 40)}<span>${WING_CATALOG[id].name.replace('Sayap ', '').replace('Tanpa ', 'Polos')}</span></button>`);
+    const pts = s.profile.ownedPets.map((id) => `<button class="as-inv-cell ${s.profile.pet === id ? 'selected' : ''}" data-as="buy-pet" data-id="${id}">${petSvg(id, 40)}<span>${PET_CATALOG[id].name.replace('Tanpa ', 'Polos').split(' ')[0]}</span></button>`);
+    rightCells = [...hs, ...gs, ...ms, ...bs, ...wgs, ...pts].join('');
+  } else {
+    rightCells = [...STONE_ORDER, ...GEM_ORDER, ...CHARM_ORDER]
+      .filter((id) => (s.profile.materials[id] ?? 0) > 0)
+      .map((id) => `<button class="as-inv-cell" data-as="nav" data-to="forge" title="${MATERIAL_CATALOG[id].name}">${materialSvg(id, 40)}<span>${MATERIAL_CATALOG[id].name.replace('Batu Tempa ', 'Batu ').replace('Permata ', '')}</span><span class="as-qty-badge">×${s.profile.materials[id]}</span></button>`)
+      .join('');
+  }
+
+  const body = `
+    <div class="as-forge-layout">
+      ${charSheet}
+      <div class="as-parchment">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <div style="font-family:'Baloo 2',sans-serif;font-size:18px;font-weight:800;color:#7c2d12">🎒 Tas Penyimpanan</div>
+          <button class="as-btn-soft" data-as="nav" data-to="shop">+ Beli di Toko</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="as-filter-chip ${s.bagTab === 'gear' ? 'active' : ''}" data-as="bag-tab" data-tab="gear">⚔️ Zirah & Senjata</button>
+          <button class="as-filter-chip ${s.bagTab === 'style' ? 'active' : ''}" data-as="bag-tab" data-tab="style">😎 Aksesoris & Chat</button>
+          <button class="as-filter-chip ${s.bagTab === 'mat' ? 'active' : ''}" data-as="bag-tab" data-tab="mat">💎 Bahan</button>
+        </div>
+        <div class="as-inv-grid">${rightCells || '<div style="grid-column:1/-1;text-align:center;font-weight:700;color:#78350f">Kosong — beli di Toko!</div>'}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:auto">
+          <button class="as-btn-gold" data-as="nav" data-to="forge">⚒️ Pergi ke Bengkel Tempa</button>
+        </div>
+      </div>
+    </div>
+  `;
+  return windowShell('🎒 Karakter & Tas', body, s.profile, s.toast, s.toastErr);
 }
 
 // ==================== 5. NGARAI EKSPEDISI (5 BOSS STAGES) ====================

@@ -1,8 +1,12 @@
 import type {
   ArmorId,
+  BubbleId,
   CurrencyKind,
+  GlassesId,
   HatId,
   MaterialId,
+  MouthId,
+  PantsId,
   PetId,
   PlayerProfile,
   WeaponId,
@@ -302,6 +306,38 @@ export const ARMOR_CATALOG: Record<ArmorId, ArmorCatalogItem> = {
   },
 };
 
+export const PANTS_CATALOG: Record<PantsId, AccessoryItem<PantsId> & { trim: string }> = {
+  celana_kain: { id: 'celana_kain', name: 'Celana Kain', stars: 1, currency: 'gold', price: 0, color: '#64748b', trim: '#cbd5e1', bonusAtk: 0, bonusDef: 5, bonusHp: 45, desc: 'Celana santai ringan untuk melompat.' },
+  celana_penjelajah: { id: 'celana_penjelajah', name: 'Celana Petualang', stars: 2, currency: 'gold', price: 220, color: '#92400e', trim: '#fde68a', bonusAtk: 4, bonusDef: 14, bonusHp: 95, desc: 'Celana kulit cokelat lengkap dengan sepatu bot.' },
+  celana_zirah: { id: 'celana_zirah', name: 'Pelindung Kaki Besi', stars: 3, currency: 'gold', price: 480, color: '#0369a1', trim: '#bae6fd', bonusAtk: 6, bonusDef: 24, bonusHp: 155, desc: 'Pelat lutut baja biru kuat menahan ledakan.' },
+  celana_bara: { id: 'celana_bara', name: 'Legging Bara Naga', stars: 4, currency: 'gem', price: 95, color: '#b91c1c', trim: '#fde047', bonusAtk: 14, bonusDef: 34, bonusHp: 240, desc: 'Pelindung kaki merah menyala penambah ATK.' },
+  celana_surya: { id: 'celana_surya', name: 'Greaves Kristal Surya', stars: 5, currency: 'gem', price: 165, color: '#0284c7', trim: '#fef08a', bonusAtk: 22, bonusDef: 48, bonusHp: 340, desc: 'Pelindung kaki legendaris berlapis kristal!' },
+};
+
+export const GLASSES_CATALOG: Record<GlassesId, AccessoryItem<GlassesId>> = {
+  none: { id: 'none', name: 'Tanpa Kacamata', stars: 0, currency: 'gold', price: 0, color: 'transparent', bonusAtk: 0, bonusDef: 0, bonusHp: 0, desc: 'Mata asli ceria.' },
+  bulat: { id: 'bulat', name: 'Kacamata Bulat', stars: 1, currency: 'gold', price: 110, color: '#78350f', bonusAtk: 3, bonusDef: 2, bonusHp: 25, desc: 'Gaya cendekiawan imut era klasik.' },
+  hitam: { id: 'hitam', name: 'Kacamata Keren', stars: 2, currency: 'gold', price: 240, color: '#0f172a', bonusAtk: 8, bonusDef: 4, bonusHp: 45, desc: 'Hitam mengilap anti silau matahari.' },
+  goggle: { id: 'goggle', name: 'Goggle Pilot', stars: 3, currency: 'gem', price: 55, color: '#0284c7', bonusAtk: 12, bonusDef: 8, bonusHp: 75, desc: 'Lensa biru penembak jitu angin!' },
+  bintang: { id: 'bintang', name: 'Kacamata Bintang', stars: 4, currency: 'gem', price: 105, color: '#ec4899', bonusAtk: 18, bonusDef: 10, bonusHp: 110, desc: 'Gaya pop bintang berkilau di arena.' },
+};
+
+export const MOUTH_CATALOG: Record<MouthId, AccessoryItem<MouthId>> = {
+  senyum: { id: 'senyum', name: 'Senyum Ceria', stars: 1, currency: 'gold', price: 0, color: '#fb7185', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Senyum ramah semut muda.' },
+  seringai: { id: 'seringai', name: 'Seringai Jagoan', stars: 1, currency: 'gold', price: 90, color: '#f59e0b', bonusAtk: 4, bonusDef: 1, bonusHp: 20, desc: 'Ekspresi percaya diri sebelum menembak.' },
+  kumis: { id: 'kumis', name: 'Kumis Kapten', stars: 2, currency: 'gold', price: 190, color: '#451a03', bonusAtk: 7, bonusDef: 5, bonusHp: 40, desc: 'Kumis tebal gagah sang kapten.' },
+  masker: { id: 'masker', name: 'Masker Ninja', stars: 3, currency: 'gem', price: 50, color: '#334155', bonusAtk: 13, bonusDef: 9, bonusHp: 65, desc: 'Menutup mulut dengan kain tempur keren.' },
+  permen: { id: 'permen', name: 'Lollipop Madu', stars: 3, currency: 'gem', price: 70, color: '#f43f5e', bonusAtk: 11, bonusDef: 6, bonusHp: 85, desc: 'Permen manis yang selalu digigit santai!' },
+};
+
+export const BUBBLE_CATALOG: Record<BubbleId, AccessoryItem<BubbleId> & { bg: string; border: string; text: string }> = {
+  klasik: { id: 'klasik', name: 'Balon Klasik', stars: 1, currency: 'gold', price: 0, color: '#ffffff', bg: '#fffdf5', border: '#3b1e0a', text: '#3b1e0a', bonusAtk: 0, bonusDef: 0, bonusHp: 0, desc: 'Gelembung chat krem bersih standar.' },
+  awan: { id: 'awan', name: 'Balon Awan', stars: 2, currency: 'gold', price: 180, color: '#7dd3fc', bg: '#e0f2fe', border: '#0284c7', text: '#0c4a6e', bonusAtk: 2, bonusDef: 3, bonusHp: 25, desc: 'Gelembung biru langit lembut.' },
+  api: { id: 'api', name: 'Balon Bara', stars: 3, currency: 'gem', price: 48, color: '#f97316', bg: '#fff7ed', border: '#ea580c', text: '#9a3412', bonusAtk: 8, bonusDef: 4, bonusHp: 40, desc: 'Bingkai api membara penuh semangat!' },
+  bintang: { id: 'bintang', name: 'Balon Pelangi', stars: 4, currency: 'gem', price: 80, color: '#c084fc', bg: '#faf5ff', border: '#9333ea', text: '#581c87', bonusAtk: 10, bonusDef: 8, bonusHp: 65, desc: 'Gelembung ungu ajaib bertabur bintang.' },
+  kerajaan: { id: 'kerajaan', name: 'Balon Kerajaan', stars: 5, currency: 'gem', price: 130, color: '#fbbf24', bg: '#fefce8', border: '#b45309', text: '#78350f', bonusAtk: 14, bonusDef: 12, bonusHp: 95, desc: 'Gelembung emas mewah milik juara!' },
+};
+
 export const HAT_CATALOG: Record<HatId, AccessoryItem<HatId>> = {
   explorer: { id: 'explorer', name: 'Helm Penjelajah', stars: 1, currency: 'gold', price: 0, color: '#fde047', bonusAtk: 2, bonusDef: 4, bonusHp: 20, desc: 'Helm kuning favorit prajurit muda.' },
   bandana: { id: 'bandana', name: 'Bandana Api', stars: 2, currency: 'gold', price: 180, color: '#e11d48', bonusAtk: 8, bonusDef: 6, bonusHp: 45, desc: 'Ikat kepala merah bersemangat.' },
@@ -501,7 +537,11 @@ export function calcEquipmentStats(p: PlayerProfile): {
 } {
   const w = WEAPON_CATALOG[p.equippedWeapon] ?? WEAPON_CATALOG.ketapel_kayu;
   const a = ARMOR_CATALOG[p.equippedArmor] ?? ARMOR_CATALOG.tunik_daun;
+  const ptPants = PANTS_CATALOG[p.equippedPants] ?? PANTS_CATALOG.celana_kain;
   const h = HAT_CATALOG[p.hat] ?? HAT_CATALOG.explorer;
+  const gl = GLASSES_CATALOG[p.glasses] ?? GLASSES_CATALOG.none;
+  const mo = MOUTH_CATALOG[p.mouth] ?? MOUTH_CATALOG.senyum;
+  const bu = BUBBLE_CATALOG[p.bubble] ?? BUBBLE_CATALOG.klasik;
   const wg = WING_CATALOG[p.wing] ?? WING_CATALOG.none;
   const pt = PET_CATALOG[p.pet] ?? PET_CATALOG.none;
   const wLevel = p.weaponLevels[w.id] ?? 0;
@@ -509,9 +549,9 @@ export function calcEquipmentStats(p: PlayerProfile): {
   const ws = calcSocketBonus(p.weaponSockets[w.id]);
   const as = calcSocketBonus(p.armorSockets[a.id]);
 
-  const atk = Math.round(w.atk * (1 + wLevel * 0.11) + a.atk + h.bonusAtk + wg.bonusAtk + pt.bonusAtk + ws.atk + as.atk + (p.level - 1) * 4);
-  const def = Math.round(w.def + a.def * (1 + aLevel * 0.12) + h.bonusDef + wg.bonusDef + pt.bonusDef + ws.def + as.def + (p.level - 1) * 3);
-  const maxHp = Math.round(850 + (p.level - 1) * 55 + w.hp + a.hp * (1 + aLevel * 0.08) + h.bonusHp + wg.bonusHp + pt.bonusHp + ws.hp + as.hp);
+  const atk = Math.round(w.atk * (1 + wLevel * 0.11) + a.atk + ptPants.bonusAtk + h.bonusAtk + gl.bonusAtk + mo.bonusAtk + bu.bonusAtk + wg.bonusAtk + pt.bonusAtk + ws.atk + as.atk + (p.level - 1) * 4);
+  const def = Math.round(w.def + a.def * (1 + aLevel * 0.12) + ptPants.bonusDef + h.bonusDef + gl.bonusDef + mo.bonusDef + bu.bonusDef + wg.bonusDef + pt.bonusDef + ws.def + as.def + (p.level - 1) * 3);
+  const maxHp = Math.round(850 + (p.level - 1) * 55 + w.hp + a.hp * (1 + aLevel * 0.08) + ptPants.bonusHp + h.bonusHp + gl.bonusHp + mo.bonusHp + bu.bonusHp + wg.bonusHp + pt.bonusHp + ws.hp + as.hp);
   const luck = w.luck + a.luck;
   const combatPower = Math.round(atk * 5 + def * 4 + maxHp * 0.45 + luck * 3 + (wLevel + aLevel) * 28);
 

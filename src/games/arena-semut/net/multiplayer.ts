@@ -1,5 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import type { ArenaNetMessage, AttackModeId, ItemId, LobbyPlayer, MapId, ShotCommand, WeaponId } from '../game/types';
+import type { ArenaNetMessage, AttackModeId, BubbleId, ItemId, LobbyPlayer, MapId, ShotCommand, WeaponId } from '../game/types';
 import { getSupabaseClient, isSupabaseConfigured } from '../../../lib/supabase';
 
 export { isSupabaseConfigured };
@@ -33,6 +33,7 @@ export interface ArenaNetCallbacks {
   onSetMode: (playerId: string, mode: AttackModeId) => void;
   onFire: (shot: ShotCommand) => void;
   onTurnSync: (msg: Extract<ArenaNetMessage, { type: 'TURN_SYNC' }>) => void;
+  onChat?: (playerId: string, text: string, bubble: BubbleId) => void;
   onGuestConnected: (playerId: string, name: string, color: string) => void;
   onGuestDisconnected: (playerId: string) => void;
   onKicked: (reason: string) => void;
@@ -216,6 +217,9 @@ export class ArenaMultiplayer {
         break;
       case 'TURN_SYNC':
         this.cb.onTurnSync(msg);
+        break;
+      case 'CHAT':
+        this.cb.onChat?.(msg.playerId, msg.text, msg.bubble);
         break;
       case 'KICKED':
         this.cb.onKicked(msg.reason);

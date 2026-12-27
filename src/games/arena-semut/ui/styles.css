@@ -719,6 +719,109 @@
   font-weight: 800;
 }
 
+/* ==================== CLASSIC FLANKING-SLOT CHARACTER SHEET ==================== */
+.as-doll-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  gap: 8px;
+  align-items: center;
+}
+
+.as-doll-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.as-eq-slot {
+  height: 60px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffbeb 0%, #f5deb3 100%);
+  border: 2.5px solid #78350f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #573619;
+  box-shadow: inset 0 1px 0 #fff;
+  line-height: 1.05;
+  text-align: center;
+  padding: 2px;
+}
+
+.as-doll-center {
+  position: relative;
+  border-radius: 16px;
+  padding: 10px 6px 8px;
+  background:
+    radial-gradient(circle at 80% 18%, rgba(254, 240, 138, 0.78), transparent 36%),
+    linear-gradient(180deg, #4ec6f7 0%, #d8f3fe 68%, #52c961 69%, #1c853a 100%);
+  border: 3px solid #3b1e0a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.as-bubble-preview {
+  position: relative;
+  max-width: 92%;
+  padding: 4px 10px;
+  border-radius: 14px;
+  border: 2.5px solid #3b1e0a;
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  word-break: break-word;
+  text-align: center;
+}
+
+.as-sheet-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  background: #fffbeb;
+  border: 2px solid #b45309;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #573619;
+}
+
+.as-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: rgba(255, 251, 235, 0.94);
+  border: 2.5px solid #3b1e0a;
+  border-radius: 999px;
+  padding: 4px 10px;
+  align-self: center;
+}
+
+.as-chat-quick {
+  appearance: none;
+  background: #fef08a;
+  border: 1.8px solid #3b1e0a;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #3b1e0a;
+  cursor: pointer;
+}
+
+.as-chat-quick:hover {
+  background: #fde047;
+}
+
 /* ==================== EXPEDITION / ARENA LOBBY / QUESTS ==================== */
 .as-stage-grid {
   display: grid;

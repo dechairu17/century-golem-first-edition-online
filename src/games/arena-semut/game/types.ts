@@ -21,6 +21,10 @@ export type ArmorId =
   | 'zirah_surya';
 
 export type HatId = 'explorer' | 'bandana' | 'wizard' | 'crown' | 'samurai';
+export type PantsId = 'celana_kain' | 'celana_penjelajah' | 'celana_zirah' | 'celana_bara' | 'celana_surya';
+export type GlassesId = 'none' | 'bulat' | 'hitam' | 'goggle' | 'bintang';
+export type MouthId = 'senyum' | 'seringai' | 'kumis' | 'masker' | 'permen';
+export type BubbleId = 'klasik' | 'awan' | 'api' | 'bintang' | 'kerajaan';
 export type WingId = 'none' | 'fairy' | 'angel' | 'fire' | 'crystal';
 export type PetId = 'none' | 'ladybug' | 'bee' | 'firefly' | 'dragonfly';
 
@@ -88,13 +92,21 @@ export interface PlayerProfile {
   // Equipped gear
   equippedWeapon: WeaponItemId;
   equippedArmor: ArmorId;
+  equippedPants: PantsId;
   hat: HatId;
+  glasses: GlassesId;
+  mouth: MouthId;
+  bubble: BubbleId;
   wing: WingId;
   pet: PetId;
   // Owned items
   ownedWeapons: WeaponItemId[];
   ownedArmors: ArmorId[];
+  ownedPants: PantsId[];
   ownedHats: HatId[];
+  ownedGlasses: GlassesId[];
+  ownedMouths: MouthId[];
+  ownedBubbles: BubbleId[];
   ownedWings: WingId[];
   ownedPets: PetId[];
   // Per-item upgrade levels (+0..+12)
@@ -163,7 +175,11 @@ export interface AntConfig {
   hatColor: string;
   weaponItem?: WeaponItemId;
   armorItem?: ArmorId;
+  pantsItem?: PantsId;
   hat?: HatId;
+  glasses?: GlassesId;
+  mouth?: MouthId;
+  bubble?: BubbleId;
   wing?: WingId;
   pet?: PetId;
   forgeLevel?: number;
@@ -185,9 +201,15 @@ export interface AntState {
   hatColor: string;
   weaponItem: WeaponItemId;
   armorItem: ArmorId;
+  pantsItem: PantsId;
   hat: HatId;
+  glasses: GlassesId;
+  mouth: MouthId;
+  bubble: BubbleId;
   wing: WingId;
   pet: PetId;
+  chatText?: string;
+  chatTimer?: number;
   forgeLevel: number;
   armorLevel: number;
   atkBonus: number;
@@ -269,4 +291,5 @@ export type ArenaNetMessage =
   | { type: 'SET_MODE'; playerId: string; mode: AttackModeId }
   | { type: 'FIRE'; shot: ShotCommand }
   | { type: 'TURN_SYNC'; activeSeat: number; wind: number; turnNumber: number; ants: AntState[] }
+  | { type: 'CHAT'; playerId: string; text: string; bubble: BubbleId }
   | { type: 'KICKED'; reason: string };

@@ -8,8 +8,10 @@ import type { AuthService } from '../../../auth/auth';
 import { getDisplayNameFromUser } from '../../../auth/auth';
 import {
   ARMOR_CATALOG,
+  BUBBLE_CATALOG,
   EXPEDITION_STAGES,
   MATERIAL_CATALOG,
+  PANTS_CATALOG,
   PET_CATALOG,
   QUESTS,
   WEAPON_CATALOG,
@@ -46,8 +48,12 @@ import {
   addMaterial,
   addReward,
   buyArmor,
+  buyBubble,
+  buyGlasses,
   buyHat,
   buyMaterial,
+  buyMouth,
+  buyPants,
   buyPet,
   buyWeapon,
   buyWing,
@@ -67,7 +73,9 @@ import type {
   ArmorId,
   AttackModeId,
   BotDifficulty,
+  BubbleId,
   CurrencyKind,
+  GlassesId,
   HatId,
   HubScreen,
   ItemId,
@@ -75,6 +83,8 @@ import type {
   MapId,
   MatchResult,
   MaterialId,
+  MouthId,
+  PantsId,
   PetId,
   PlayerProfile,
   ShotCommand,
@@ -150,6 +160,8 @@ export class ArenaSemutApp {
   // Sub-view state
   private shopTab: 'weapon' | 'armor' | 'deco' | 'mat' = 'weapon';
   private shopFilter: 'all' | CurrencyKind = 'all';
+  private bagTab: 'gear' | 'style' | 'mat' = 'gear';
+  private hubChatText = 'Halo, ayo main!';
   private forgeTab: 'enhance' | 'fuse' | 'smelt' = 'enhance';
   private forgeTarget: 'weapon' | 'armor' = 'weapon';
   private forgeStones: MaterialId[] = [];
@@ -285,6 +297,10 @@ export class ArenaSemutApp {
         this.syncHudDom();
       },
       onFire: (shot) => this.executeShotLocal(shot),
+      onChat: (playerId, text, bubble) => {
+        const a = this.ants.find((x) => x.id === playerId);
+        if (a) { a.chatText = text; a.chatTimer = 4.2; a.bubble = bubble; }
+      },
       onTurnSync: (msg) => {
         this.activeSeat = msg.activeSeat;
         this.wind = msg.wind;
@@ -418,7 +434,11 @@ export class ArenaSemutApp {
       hatColor: '#fde047',
       weaponItem: this.profile.equippedWeapon,
       armorItem: this.profile.equippedArmor,
+      pantsItem: this.profile.equippedPants,
       hat: this.profile.hat,
+      glasses: this.profile.glasses,
+      mouth: this.profile.mouth,
+      bubble: this.profile.bubble,
       wing: this.profile.wing,
       pet: this.profile.pet,
       forgeLevel: st.wLevel,
@@ -497,7 +517,11 @@ export class ArenaSemutApp {
         isBoss: Boolean(c.isBoss),
         weaponItem: wItem,
         armorItem: c.armorItem ?? 'tunik_daun',
+        pantsItem: c.pantsItem ?? 'celana_kain',
         hat: c.hat ?? 'explorer',
+        glasses: c.glasses ?? 'none',
+        mouth: c.mouth ?? 'senyum',
+        bubble: c.bubble ?? 'klasik',
         wing: c.wing ?? 'none',
         pet: c.pet ?? 'none',
         forgeLevel: c.forgeLevel ?? 0,
@@ -645,6 +669,8 @@ export class ArenaSemutApp {
     const k = e.key.toLowerCase();
     this.keys.add(k);
     if (k === 'escape') { this.charging = false; this.draggingAim = false; this.syncHudDom(); return; }
+    // Skip hotkeys while typing in battle chat box
+    if (document.activeElement?.tagName === 'INPUT') return;
     if (k === ' ' && !this.charging && !this.draggingAim && this.isMyControl()) this.startCharging();
     if (this.isMyControl()) {
       const active = this.ants[this.activeSeat];
@@ -713,6 +739,7 @@ export class ArenaSemutApp {
       petBonus: active.pet !== 'none' && !active.teleportActive,
     };
     if (active.powActive) { active.rage = 0; active.powActive = false; }
+    if (shot.isPow) { active.chatText = 'RASAKAN POW!'; active.chatTimer = 2.6; }
     this.executeShotLocal(shot);
     if (this.isOnline) this.mp.send({ type: 'FIRE', shot });
   }
@@ -811,6 +838,7 @@ export class ArenaSemutApp {
       if (a.hurtTimer > 0) a.hurtTimer = Math.max(0, a.hurtTimer - dt);
       if (a.squash > 0) a.squash = Math.max(0, a.squash - dt * 3.8);
       if (a.exprTimer > 0) { a.exprTimer -= dt; if (a.exprTimer <= 0 && a.alive) a.expr = 'idle'; }
+      if (a.chatTimer && a.chatTimer > 0) { a.chatTimer = Math.max(0, a.chatTimer - dt); if (a.chatTimer <= 0) a.chatText = undefined; }
       a.walking = false;
 
       const grounded = isSolid(this.mask, a.x, a.y + 1) && a.vy >= 0;
@@ -1239,19 +1267,20 @@ export class ArenaSemutApp {
     const t = performance.now() / 220;
     const aura = getAuraInfo(Math.max(a.forgeLevel, a.armorLevel));
     const armor = ARMOR_CATALOG[a.armorItem] ?? ARMOR_CATALOG.tunik_daun;
+    const pants = PANTS_CATALOG[a.pantsItem] ?? PANTS_CATALOG.celana_kain;
     const wDef = WEAPON_CATALOG[a.weaponItem] ?? WEAPON_CATALOG.ketapel_kayu;
     const sq = a.squash * 0.16;
     const blink = a.expr === 'idle' && Math.sin(t * 0.35 + a.seatIndex * 2.1) > 0.965;
 
     ctx.save(); ctx.translate(a.x, a.y);
-    ctx.fillStyle = 'rgba(28,42,18,0.28)'; ctx.beginPath(); ctx.ellipse(0, 1, 20, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(28,42,18,0.28)'; ctx.beginPath(); ctx.ellipse(0, 1, 21, 5.5, 0, 0, Math.PI * 2); ctx.fill();
 
     if (Math.max(a.forgeLevel, a.armorLevel) >= 3) {
       ctx.save(); ctx.strokeStyle = aura.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.52 + Math.sin(t * 2) * 0.2;
-      ctx.beginPath(); ctx.arc(0, -20, 27 + Math.sin(t * 3) * 2.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(0, -24, 30 + Math.sin(t * 3) * 2.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     if (a.pet !== 'none') {
-      const px = -a.facing * 27; const py = -39 + Math.sin(t * 1.9 + a.seatIndex) * 5;
+      const px = -a.facing * 29; const py = -44 + Math.sin(t * 1.9 + a.seatIndex) * 5;
       ctx.fillStyle = PET_CATALOG[a.pet].color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px + a.facing * 2.5, py - 2, 2.5, 0, Math.PI * 2); ctx.fill();
@@ -1259,81 +1288,142 @@ export class ArenaSemutApp {
     if (isActive) {
       const bob = Math.sin(t * 1.6) * 4;
       ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(0, -61 + bob); ctx.lineTo(-9, -74 + bob); ctx.lineTo(9, -74 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -68 + bob); ctx.lineTo(-9, -80 + bob); ctx.lineTo(9, -80 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
 
     ctx.save(); ctx.scale(1 + sq, 1 - sq);
-    // Cannon barrel styled by equipped Weapon!
-    ctx.save(); ctx.translate(0, -19);
-    const rad = (a.angle * Math.PI) / 180;
-    ctx.rotate(a.facing === 1 ? -rad : Math.PI + rad);
-    ctx.fillStyle = wDef.color; ctx.strokeStyle = a.powActive ? '#fde047' : '#3b1e0a'; ctx.lineWidth = a.powActive ? 3 : 2.3;
-    ctx.fillRect(0, -5.5, 25, 11); ctx.strokeRect(0, -5.5, 25, 11);
-    ctx.fillStyle = a.powActive ? '#ec4899' : wDef.accent; ctx.fillRect(19, -6.5, 7, 13);
-    ctx.restore();
-
     ctx.save(); ctx.scale(a.facing, 1);
+
+    // Back Wings
     if (a.wing !== 'none') {
-      ctx.save(); ctx.translate(-8, -19); ctx.rotate(-0.5 + Math.sin(t * 2.5) * 0.25);
+      ctx.save(); ctx.translate(-9, -25); ctx.rotate(-0.5 + Math.sin(t * 2.5) * 0.25);
       ctx.fillStyle = WING_CATALOG[a.wing].color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.ellipse(-10, -4, 12.5, 6.5, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(-11, -3, 13, 6.8, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
     }
 
-    ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.8;
-    [-7, 0, 7].forEach((lx, i) => {
-      const swing = a.walking ? Math.sin(a.walkPhase + i * 2.1) * 4.5 : 0;
-      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(lx - 2 + swing, 0); ctx.stroke();
-    });
+    // Glossy Striped Ant Abdomen behind waist
+    ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.3;
+    ctx.beginPath(); ctx.ellipse(-11, -15, 9.5, 7.6, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Abdomen + Armor Tunic/Plate!
+    // Articulated Bipedal Legs wearing Pants/Celana + Boots!
+    const swing = a.walking ? Math.sin(a.walkPhase) * 6 : 0;
+    const legDraw = (ox: number, sw: number) => {
+      ctx.fillStyle = pants.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(ox + sw * 0.4, -12, 7.5, 11, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3b1e0a';
+      ctx.beginPath(); ctx.ellipse(ox + 4.5 + sw * 0.5, -1, 6, 3.3, 0, 0, Math.PI * 2); ctx.fill();
+    };
+    legDraw(-5, -swing);
+    legDraw(2, swing);
+
+    // Armored Zirah / Baju Torso + Shoulder Pauldron + Belt
+    ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : armor.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.3;
+    ctx.beginPath(); ctx.roundRect(-7.5, -26, 18, 16, 4.5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = armor.trim; ctx.fillRect(-7, -15, 17, 3.5);
+    ctx.beginPath(); ctx.ellipse(-6, -24, 5.8, 4.2, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Arm & Weapon held in hand!
+    ctx.save(); ctx.translate(4, -22);
+    const rad = (a.angle * Math.PI) / 180;
+    ctx.rotate(-rad);
+    ctx.fillStyle = wDef.color; ctx.strokeStyle = a.powActive ? '#fde047' : '#3b1e0a'; ctx.lineWidth = a.powActive ? 3 : 2.2;
+    ctx.beginPath(); ctx.roundRect(2, -5.5, 25, 11, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = a.powActive ? '#ec4899' : wDef.accent; ctx.fillRect(20, -6.5, 7, 13);
+    // Hand gripping cannon
+    ctx.fillStyle = a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(4, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Sculpted Glossy Head + Twin Curved Antennae
+    ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(0, -39); ctx.quadraticCurveTo(-5, -49, -11, -46 + Math.sin(t) * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -39); ctx.quadraticCurveTo(11, -49, 16, -46 + Math.sin(t + 1) * 2); ctx.stroke();
     ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(-10, -12, 8.8, 7.2, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : armor.color;
-    ctx.beginPath(); ctx.roundRect(-6, -18, 16, 12, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = armor.trim; ctx.fillRect(-5.5, -11, 15, 3);
-
-    // Head + Antennae
-    ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color;
-    ctx.beginPath(); ctx.arc(3, -21, 12.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.1;
-    ctx.beginPath(); ctx.moveTo(4, -33); ctx.quadraticCurveTo(8, -42, 13, -40 + Math.sin(t) * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(2, -31, 13.5, 12.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.beginPath(); ctx.ellipse(-2, -37, 4.5, 2.2, -0.35, 0, Math.PI * 2); ctx.fill();
 
     // All 5 Hats
     if (a.hat === 'explorer') {
-      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(3, -25, 12, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(2, -35, 12.5, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (a.hat === 'crown') {
-      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(-7, -31); ctx.lineTo(-6, -42); ctx.lineTo(1, -35); ctx.lineTo(4, -44); ctx.lineTo(9, -35); ctx.lineTo(13, -41); ctx.lineTo(13, -31); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(-8, -40); ctx.lineTo(-7, -52); ctx.lineTo(0, -45); ctx.lineTo(3, -54); ctx.lineTo(8, -45); ctx.lineTo(12, -51); ctx.lineTo(12, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (a.hat === 'wizard') {
-      ctx.fillStyle = '#6d28d9'; ctx.beginPath(); ctx.moveTo(-10, -30); ctx.lineTo(16, -30); ctx.lineTo(4, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6d28d9'; ctx.beginPath(); ctx.moveTo(-12, -39); ctx.lineTo(16, -39); ctx.lineTo(3, -59); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (a.hat === 'samurai') {
-      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(3, -26, 12, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(3, -35); ctx.lineTo(-9, -46); ctx.lineTo(-1, -33); ctx.moveTo(3, -35); ctx.lineTo(15, -46); ctx.lineTo(7, -33); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(2, -36, 12.5, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(2, -45); ctx.lineTo(-10, -56); ctx.lineTo(-2, -43); ctx.moveTo(2, -45); ctx.lineTo(14, -56); ctx.lineTo(6, -43); ctx.fill(); ctx.stroke();
     } else {
-      ctx.fillStyle = '#e11d48'; ctx.fillRect(-9, -30, 24, 5.5);
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(-11, -39, 26, 5.5);
     }
 
+    // Eyes
     if (a.expr === 'ko') {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(6, -24); ctx.lineTo(11, -19); ctx.moveTo(11, -24); ctx.lineTo(6, -19); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, -34); ctx.lineTo(11, -28); ctx.moveTo(11, -34); ctx.lineTo(5, -28); ctx.stroke();
     } else if (blink) {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(5, -21); ctx.lineTo(11, -21); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, -31); ctx.lineTo(11, -31); ctx.stroke();
     } else {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -21, 4.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(9.4, -21, 2.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8.6, -22.3, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -31, 4.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(9.4, -31, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8.5, -32.4, 1.1, 0, Math.PI * 2); ctx.fill();
     }
-    if (a.expr === 'hurt') { ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(9, -14, 2.6, 3.2, 0, 0, Math.PI * 2); ctx.fill(); }
-    else if (a.expr === 'happy') { ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -16, 3.2, 0.1, Math.PI - 0.1); ctx.stroke(); }
+
+    // Glasses / Kacamata
+    if (a.glasses === 'bulat') {
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(186,230,253,0.4)';
+      ctx.beginPath(); ctx.arc(8, -31, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (a.glasses === 'hitam') {
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(2, -35, 12, 7.5, 2.5); ctx.fill();
+    } else if (a.glasses === 'goggle') {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-10, -33, 22, 4);
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(8, -31, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (a.glasses === 'bintang') {
+      ctx.fillStyle = '#ec4899'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(8, -31, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Mouth / Mulut
+    if (a.expr === 'hurt') {
+      ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(9, -23, 2.6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (a.mouth === 'kumis') {
+      ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.ellipse(8, -24, 5.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (a.mouth === 'masker') {
+      ctx.fillStyle = '#334155'; ctx.fillRect(0, -26, 15, 6);
+    } else if (a.mouth === 'permen') {
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9, -24); ctx.lineTo(18, -22); ctx.stroke();
+      ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(19, -22, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -26, 3.4, 0.1, Math.PI - 0.1); ctx.stroke();
+    }
+
     ctx.restore(); ctx.restore();
 
-    const bw = 54; const ratio = Math.max(0, a.hp / a.maxHp);
-    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.roundRect(a.x - bw / 2, a.y - 54, bw, 8, 4); ctx.fill();
+    // HP Bar & Name
+    const bw = 56; const ratio = Math.max(0, a.hp / a.maxHp);
+    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.roundRect(a.x - bw / 2, a.y - 62, bw, 8, 4); ctx.fill();
     ctx.fillStyle = a.team === 0 ? '#ef4444' : '#0ea5e9';
-    if (ratio > 0) { ctx.beginPath(); ctx.roundRect(a.x - bw / 2 + 1.5, a.y - 52.5, Math.max(3, (bw - 3) * ratio), 5, 2.5); ctx.fill(); }
+    if (ratio > 0) { ctx.beginPath(); ctx.roundRect(a.x - bw / 2 + 1.5, a.y - 60.5, Math.max(3, (bw - 3) * ratio), 5, 2.5); ctx.fill(); }
     ctx.font = '800 11px "Nunito", sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5;
     const label = a.forgeLevel > 0 ? `${a.name} +${a.forgeLevel}` : a.name;
-    ctx.strokeText(label, a.x, a.y - 58); ctx.fillStyle = '#3b1e0a'; ctx.fillText(label, a.x, a.y - 58);
+    ctx.strokeText(label, a.x, a.y - 66); ctx.fillStyle = '#3b1e0a'; ctx.fillText(label, a.x, a.y - 66);
+
+    // Styled Floating Chat Bubble!
+    if (a.chatText && (a.chatTimer ?? 0) > 0) {
+      const b = BUBBLE_CATALOG[a.bubble ?? 'klasik'];
+      ctx.font = '800 12.5px "Baloo 2", sans-serif';
+      const tw = Math.min(200, Math.max(54, ctx.measureText(a.chatText).width + 22));
+      const bx = a.x - tw / 2;
+      const by = a.y - 108;
+      ctx.fillStyle = b.bg; ctx.strokeStyle = b.border; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.roundRect(bx, by, tw, 28, 12); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a.x - 6, by + 28); ctx.lineTo(a.x, by + 35); ctx.lineTo(a.x + 6, by + 28); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = b.text; ctx.textAlign = 'center';
+      ctx.fillText(a.chatText.slice(0, 26), a.x, by + 18.5);
+    }
+
     ctx.restore();
   }
 
@@ -1341,7 +1431,7 @@ export class ArenaSemutApp {
   private viewState(): ViewState {
     return {
       profile: this.profile, myName: this.myName, toast: this.toast, toastErr: this.toastErr, muted: isArenaMuted(),
-      shopTab: this.shopTab, shopFilter: this.shopFilter,
+      shopTab: this.shopTab, shopFilter: this.shopFilter, bagTab: this.bagTab, hubChatText: this.hubChatText,
       forgeTab: this.forgeTab, forgeTarget: this.forgeTarget, forgeStones: this.forgeStones, forgeLuck: this.forgeLuck, forgeProtect: this.forgeProtect,
       arenaTab: this.arenaTab, selectedMap: this.selectedMap, localMode: this.localMode, botDiff: this.botDiff,
       hasAuth: Boolean(this.auth.user), onlineCode: this.onlineCode, onlineRole: this.mp.role, onlineLobby: this.onlineLobby,
@@ -1433,6 +1523,13 @@ export class ArenaSemutApp {
             <button class="as-fire-btn" id="as-fire-btn">TEMBAK!</button>
           </div>
         </section>
+
+        <div class="as-chat-bar">
+          <span style="font-size:12px;font-weight:800">💬</span>
+          ${['Halo!', 'Awas!', 'Mantap!', 'GG!'].map((t) => `<button class="as-chat-quick" data-as="say" data-text="${t}">${t}</button>`).join('')}
+          <input class="field-input" id="as-game-chat" maxlength="24" placeholder="Ketik chat balon..." style="width:140px;padding:3px 8px;font-size:11.5px;border-radius:999px" />
+          <button class="as-chat-quick" data-as="say-input">Kirim</button>
+        </div>
 
         <div class="as-hint-row"><b>Drag semut</b> untuk bidik · <b>A/D</b> jalan (3⚡) · <b>W/S</b> sudut (<b>Shift</b> ±5°) · <b>Q/E</b> senjata · <b>F</b> Fly · <b>H</b> Heal · <b>P</b> POW · tahan <b>SPASI</b> tembak!</div>
 
@@ -1526,9 +1623,17 @@ export class ArenaSemutApp {
     this.root.querySelector<HTMLSelectElement>('#as-local-mode')?.addEventListener('change', (e) => { this.localMode = (e.target as HTMLSelectElement).value as typeof this.localMode; this.render(); });
     this.root.querySelector<HTMLSelectElement>('#as-bot-diff')?.addEventListener('change', (e) => { this.botDiff = (e.target as HTMLSelectElement).value as BotDifficulty; });
     this.root.querySelector<HTMLInputElement>('#as-join-code')?.addEventListener('input', (e) => { this.joinCode = (e.target as HTMLInputElement).value.toUpperCase(); });
-    this.root.querySelector<HTMLSelectElement>('#as-bag-hat')?.addEventListener('change', (e) => { this.profile.hat = (e.target as HTMLSelectElement).value as HatId; saveProfile(this.profile); this.render(); });
-    this.root.querySelector<HTMLSelectElement>('#as-bag-wing')?.addEventListener('change', (e) => { this.profile.wing = (e.target as HTMLSelectElement).value as WingId; saveProfile(this.profile); this.render(); });
-    this.root.querySelector<HTMLSelectElement>('#as-bag-pet')?.addEventListener('change', (e) => { this.profile.pet = (e.target as HTMLSelectElement).value as PetId; saveProfile(this.profile); this.render(); });
+    this.root.querySelector<HTMLInputElement>('#as-bubble-input')?.addEventListener('input', (e) => {
+      this.hubChatText = (e.target as HTMLInputElement).value;
+      const pv = this.root.querySelector('.as-bubble-preview');
+      if (pv) pv.textContent = this.hubChatText || 'Ayo bertempur!';
+    });
+    this.root.querySelector<HTMLInputElement>('#as-game-chat')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const val = (e.target as HTMLInputElement).value.trim();
+        if (val) { this.sendChatBubble(val); (e.target as HTMLInputElement).value = ''; }
+      }
+    });
 
     this.root.querySelectorAll<HTMLElement>('[data-as]').forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -1553,9 +1658,21 @@ export class ArenaSemutApp {
             return;
           case 'buy-weapon': { const r = buyWeapon(this.profile, el.dataset.id as WeaponItemId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-armor': { const r = buyArmor(this.profile, el.dataset.id as ArmorId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-pants': { const r = buyPants(this.profile, el.dataset.id as PantsId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-hat': { const r = buyHat(this.profile, el.dataset.id as HatId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-glasses': { const r = buyGlasses(this.profile, el.dataset.id as GlassesId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-mouth': { const r = buyMouth(this.profile, el.dataset.id as MouthId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-bubble': { const r = buyBubble(this.profile, el.dataset.id as BubbleId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-wing': { const r = buyWing(this.profile, el.dataset.id as WingId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-pet': { const r = buyPet(this.profile, el.dataset.id as PetId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'bag-tab': this.bagTab = el.dataset.tab as typeof this.bagTab; this.render(); return;
+          case 'say': if (el.dataset.text) this.sendChatBubble(el.dataset.text); return;
+          case 'say-input': {
+            const inp = this.root.querySelector<HTMLInputElement>('#as-game-chat');
+            const val = inp?.value.trim();
+            if (val) { this.sendChatBubble(val); if (inp) inp.value = ''; }
+            return;
+          }
           case 'buy-mat': { const r = buyMaterial(this.profile, el.dataset.id as MaterialId, 1); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'forge-tab': this.forgeTab = el.dataset.tab as typeof this.forgeTab; this.setToast(''); this.render(); return;
           case 'forge-target': this.forgeTarget = el.dataset.val as 'weapon' | 'armor'; this.setToast(''); this.render(); return;
@@ -1670,5 +1787,22 @@ export class ArenaSemutApp {
     wr?.addEventListener('pointerleave', () => this.keys.delete('arrowright'));
 
     if (this.screen === 'game') this.bindCanvas();
+  }
+
+  private sendChatBubble(text: string) {
+    const clean = text.trim().slice(0, 26);
+    if (!clean) return;
+    const me = this.isOnline
+      ? this.ants.find((a) => a.id === this.myPlayerId)
+      : this.ants.find((a) => a.id === 'a1') ?? this.ants[this.activeSeat];
+    if (me) {
+      me.chatText = clean;
+      me.chatTimer = 4.2;
+      me.bubble = this.profile.bubble;
+      arenaSfx.powerup();
+      if (this.isOnline) {
+        this.mp.send({ type: 'CHAT', playerId: this.myPlayerId, text: clean, bubble: this.profile.bubble });
+      }
+    }
   }
 }

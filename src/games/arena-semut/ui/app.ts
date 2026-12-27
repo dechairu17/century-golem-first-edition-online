@@ -8,16 +8,19 @@ import type { AuthService } from '../../../auth/auth';
 import { getDisplayNameFromUser } from '../../../auth/auth';
 import {
   ARMOR_CATALOG,
+  BODY_COLORS,
   BUBBLE_CATALOG,
+  EAR_STYLES,
   EXPEDITION_STAGES,
+  EYE_STYLES,
   MATERIAL_CATALOG,
   PANTS_CATALOG,
   PET_CATALOG,
   QUESTS,
   WEAPON_CATALOG,
-  WING_CATALOG,
   calcEquipmentStats,
   getAuraInfo,
+  rollExpeditionGachaDeck,
 } from '../game/catalog';
 import {
   ANT_RADIUS,
@@ -48,6 +51,7 @@ import { computeBotShot } from '../game/ai';
 import {
   addMaterial,
   addReward,
+  applyGachaReward,
   buyArmor,
   buyBubble,
   buyGlasses,
@@ -66,6 +70,7 @@ import {
   saveProfile,
   smeltMaterial,
   socketGem,
+  toggleLoadoutItem,
   xpNeededForLevel,
 } from '../game/profile';
 import { arenaSfx, isArenaMuted, setArenaMuted } from '../game/sound';
@@ -80,6 +85,7 @@ import type {
   CurrencyKind,
   EarStyleId,
   EyeStyleId,
+  GachaCard,
   GlassesId,
   HatId,
   HubScreen,
@@ -112,11 +118,13 @@ import {
   renderShop,
   type ViewState,
 } from './views';
-import { renderAntHeroSvg } from './sprites';
+import { currencyIcon, materialSvg, renderAntHeroSvg, weaponSvg, wingSvg } from './sprites';
 import {
   bossEmoji,
+  drawAnimatedWings,
   drawCustomProjectile,
   drawExpeditionBoss,
+  drawHeldWeapon,
   drawParachute,
   getBurstTheme,
 } from './effects';
@@ -132,6 +140,8 @@ interface Projectile {
   bossKind?: import('../game/types').BossKind;
   dmgMultiplier: number;
   isTeleport: boolean;
+  isNuke?: boolean;
+  noWind?: boolean;
   isSub: boolean;
   isPow: boolean;
   isPetOrb: boolean;
@@ -240,6 +250,15 @@ export class ArenaSemutApp {
   private turnTimer = 30;
   private isBossBattle = false;
   private matchResult: MatchResult | null = null;
+  private gachaActive = false;
+  private gachaCards: GachaCard[] = [];
+  private gachaTurnOrder: string[] = [];
+  private gachaPickerIdx = 0;
+  private gachaPicksLeft: Record<string, number> = {};
+  private gachaTimer = 10;
+  private gachaBotDelay = 0.9;
+  private gachaWonLabels: string[] = [];
+  private gachaInterval: number | null = null;
 
   private phase: 'drop' | 'aim' | 'firing' | 'settling' | 'ended' = 'drop';
   private dropTimer = 14;
@@ -643,6 +662,10 @@ export class ArenaSemutApp {
         dropping: !c.isBoss,
         usedItems: [],
         teleportActive: false,
+        nukeActive: false,
+        shieldActive: false,
+        noWindShot: false,
+        damageDealt: 0,
         hurtTimer: 0,
         expr: 'idle',
         exprTimer: 0,
@@ -659,6 +682,9 @@ export class ArenaSemutApp {
     this.lastPortraitKey = '';
     this.chatLog = [{ sender: 'Sistem', text: '🪂 Terjun payung! Tekan A/D atau ◀/▶ pilih tempat mendarat!', color: '#fde047' }];
     this.phase = 'drop';
+    this.gachaActive = false;
+    this.stopGachaTimer();
+    this.gachaWonLabels = [];
     this.dropTimer = 14;
     this.dropBroadcastAccum = 0;
     this.camManual = false;
@@ -815,8 +841,9 @@ export class ArenaSemutApp {
       const active = this.ants[this.activeSeat];
       if (active && e.shiftKey && (k === 'w' || k === 'arrowup')) { active.angle = Math.min(85, Math.round((active.angle + 5) / 5) * 5); this.syncHudDom(); }
       else if (active && e.shiftKey && (k === 's' || k === 'arrowdown')) { active.angle = Math.max(5, Math.round((active.angle - 5) / 5) * 5); this.syncHudDom(); }
-      if (k === 'z' || k === 'f') this.useItem('teleport');
-      if (k === 'x' || k === 'h') this.useItem('heal');
+      if (k === 'z' || k === 'f') { const lo = this.profile.loadoutItems ?? ['teleport', 'heal', 'nuke']; if (lo[0]) this.useItem(lo[0]); }
+      if (k === 'x' || k === 'h') { const lo = this.profile.loadoutItems ?? ['teleport', 'heal', 'nuke']; if (lo[1]) this.useItem(lo[1]); }
+      if (k === 'v') { const lo = this.profile.loadoutItems ?? ['teleport', 'heal', 'nuke']; if (lo[2]) this.useItem(lo[2]); }
       if (k === 'c') this.clearAttackCombo();
       if (k === 'p') this.togglePow();
     }
@@ -865,7 +892,7 @@ export class ArenaSemutApp {
     const active = this.ants[this.activeSeat];
     if (!active || !this.isMyControl() || active.rage < 100) return;
     active.powActive = !active.powActive;
-    if (active.powActive) { active.attackMode = 'normal'; arenaSfx.powerup(); this.spawnFloat(active.x, active.y - 46, '⚡ POW SIAP!', '#fde047'); }
+    if (active.powActive) { active.attackMode = 'normal'; arenaSfx.powerup(); this.spawnFloat(active.x, active.y - 46, '⚡ AMARAH SIAP!', '#fde047'); }
     this.syncHudDom();
   }
 
@@ -894,11 +921,17 @@ export class ArenaSemutApp {
       bossKind: active.bossKind,
       attackMode: active.powActive || active.teleportActive ? 'normal' : (active.attackCombo[0] ?? 'normal'),
       attackCombo: active.powActive || active.teleportActive ? [] : [...active.attackCombo],
-      isTeleport: active.teleportActive, isPow: active.powActive, forgeLevel: active.forgeLevel, atkBonus: active.atkBonus,
+      isTeleport: active.teleportActive,
+      isNuke: Boolean(active.nukeActive),
+      noWind: Boolean(active.noWindShot),
+      isPow: active.powActive,
+      forgeLevel: active.forgeLevel, atkBonus: active.atkBonus,
       petBonus: active.pet !== 'none' && !active.teleportActive,
     };
     if (active.powActive) { active.rage = 0; active.powActive = false; }
-    if (shot.isPow) { active.chatText = 'RASAKAN POW!'; active.chatTimer = 2.6; }
+    active.nukeActive = false;
+    active.noWindShot = false;
+    if (shot.isPow) { active.chatText = 'AMARAH MEMUNCAK!'; active.chatTimer = 2.6; }
     this.executeShotLocal(shot);
     if (this.isOnline) this.mp.send({ type: 'FIRE', shot });
   }
@@ -925,6 +958,27 @@ export class ArenaSemutApp {
       ant.teleportActive = true;
       ant.attackCombo = [];
       ant.attackMode = 'normal';
+    } else if (itemId === 'nuke') {
+      this.trimComboToEnergy(ant);
+      ant.nukeActive = true;
+    } else if (itemId === 'shield') {
+      this.trimComboToEnergy(ant);
+      ant.shieldActive = true;
+    } else if (itemId === 'focus') {
+      this.trimComboToEnergy(ant);
+      ant.noWindShot = true;
+    } else if (itemId === 'heal_team') {
+      this.trimComboToEnergy(ant);
+      for (const ally of this.ants) {
+        if (ally.alive && ally.team === ant.team) {
+          const healAmt = Math.min(200, ally.maxHp - ally.hp);
+          ally.hp += healAmt; ally.expr = 'happy'; ally.exprTimer = 1.0;
+          this.spawnFloat(ally.x, ally.y - 44, `+${healAmt} HP`, '#22c55e');
+        }
+      }
+      arenaSfx.heal();
+      if (isLocal) this.syncHudDom();
+      return true;
     } else {
       this.trimComboToEnergy(ant);
       ant.healCharges -= 1;
@@ -979,7 +1033,7 @@ export class ArenaSemutApp {
       : (shot.attackMode && shot.attackMode !== 'normal' ? [shot.attackMode] : []);
     const combo = resolveAttackCombo(comboList);
     const { vx, vy } = launchVelocity(shot.angle + angleOffset, shot.power, shot.facing);
-    const modeMul = shot.isPow ? 1.35 : shot.isTeleport ? 1 : combo.damageMul;
+    const modeMul = shot.isNuke ? 1.65 : shot.isPow ? 1.35 : shot.isTeleport ? 1 : combo.damageMul;
     const gearAtkMul = 1 + (shot.atkBonus ?? 0) / 180;
     this.projectiles.push({
       x: shot.x + shot.facing * (isPetOrb ? -14 : 18), y: shot.y - (isPetOrb ? 38 : 22), vx, vy,
@@ -987,7 +1041,8 @@ export class ArenaSemutApp {
       weaponItem: shot.weaponItem,
       bossKind: shot.bossKind,
       dmgMultiplier: modeMul * gearAtkMul * (1 + shot.forgeLevel * 0.05),
-      isTeleport: shot.isTeleport, isSub: false, isPow: shot.isPow, isPetOrb, hasSplit: false, age: 0, trail: [],
+      isTeleport: shot.isTeleport, isNuke: Boolean(shot.isNuke), noWind: Boolean(shot.noWind),
+      isSub: false, isPow: shot.isPow, isPetOrb, hasSplit: false, age: 0, trail: [],
     });
     arenaSfx.fire();
   }
@@ -1169,7 +1224,8 @@ export class ArenaSemutApp {
         if (this.keys.has('arrowup') || this.keys.has('w')) { active.angle = Math.min(85, active.angle + 48 * dt); moved = true; }
         if (this.keys.has('arrowdown') || this.keys.has('s')) { active.angle = Math.max(5, active.angle - 48 * dt); moved = true; }
         if (this.charging) {
-          this.chargePower += 68 * this.chargeDir * dt;
+          // Calibrated smooth charge speed (42% / sec => ~2.1s across full ruler for pinpoint accuracy!)
+          this.chargePower += 42 * this.chargeDir * dt;
           if (this.chargePower >= 100) { this.chargePower = 100; this.chargeDir = -1; }
           else if (this.chargePower <= 12) { this.chargePower = 12; this.chargeDir = 1; }
         }
@@ -1215,7 +1271,7 @@ export class ArenaSemutApp {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.age += dt;
-      p.vx += this.wind * WIND_ACCEL * dt;
+      if (!p.noWind) p.vx += this.wind * WIND_ACCEL * dt;
       p.vy += GRAVITY * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.trail.push({ x: p.x, y: p.y });
@@ -1295,8 +1351,8 @@ export class ArenaSemutApp {
 
   private explode(p: Projectile) {
     const w = WEAPONS[p.weapon];
-    const craterR = p.isPetOrb ? 18 : p.isPow ? w.craterRadius + 14 : w.craterRadius;
-    const blastR = p.isPetOrb ? 50 : p.isPow ? w.blastRadius + 24 : w.blastRadius;
+    const craterR = p.isPetOrb ? 18 : p.isNuke ? w.craterRadius + 46 : p.isPow ? w.craterRadius + 14 : w.craterRadius;
+    const blastR = p.isPetOrb ? 50 : p.isNuke ? w.blastRadius + 62 : p.isPow ? w.blastRadius + 24 : w.blastRadius;
     // Expedition maps are 100% indestructible! Normal matches only carve destructible crust (`1`), never bedrock (`2`).
     if (!this.isBossBattle) {
       const carved = carveCrater(this.mask, p.x, p.y, craterR);
@@ -1312,9 +1368,9 @@ export class ArenaSemutApp {
       }
     }
 
-    arenaSfx.boom(w.id === 'mortar' || p.isPow);
-    this.shakeTimer = p.isPow ? 0.42 : 0.25;
-    this.shakeMag = p.isPow ? 12 : w.id === 'mortar' ? 9 : 6;
+    arenaSfx.boom(w.id === 'mortar' || p.isPow || Boolean(p.isNuke));
+    this.shakeTimer = p.isNuke ? 0.58 : p.isPow ? 0.42 : 0.25;
+    this.shakeMag = p.isNuke ? 18 : p.isPow ? 12 : w.id === 'mortar' ? 9 : 6;
     this.spawnThemedBurst(p, blastR);
 
     const shooter = this.ants.find((x) => x.id === p.ownerId);
@@ -1328,14 +1384,18 @@ export class ArenaSemutApp {
         const falloff = 1 - (dist / effBlast) * 0.55;
         const baseDmg = p.isPetOrb ? (PET_CATALOG[shooter?.pet ?? 'ladybug'].bonusDmg ?? 55) : w.damage;
         const defMit = 1 - Math.min(0.45, a.defBonus / 240);
-        const dmg = Math.max(15, Math.round(baseDmg * falloff * p.dmgMultiplier * defMit));
+        const shieldMit = a.shieldActive ? 0.55 : 1;
+        const dmg = Math.max(15, Math.round(baseDmg * falloff * p.dmgMultiplier * defMit * shieldMit));
         a.hp = Math.max(0, a.hp - dmg);
         a.hurtTimer = 0.65; a.squash = 1; a.expr = 'hurt'; a.exprTimer = 0.85;
         a.rage = Math.min(100, a.rage + 26);
 
         // NO knockback fling! Ants stay firmly planted unless the crater removes ground directly beneath them.
-        if (shooter && shooter.id !== a.id) { shooter.rage = Math.min(100, shooter.rage + 22); shooter.expr = 'happy'; shooter.exprTimer = 1.0; }
-        this.spawnFloat(a.x, a.y - (a.isBoss ? 70 : 44), p.isPetOrb ? `Pet -${dmg}` : `-${dmg}`, p.isPow ? '#fde047' : '#ef4444');
+        if (shooter && shooter.id !== a.id) {
+          shooter.damageDealt = (shooter.damageDealt ?? 0) + dmg;
+          shooter.rage = Math.min(100, shooter.rage + 22); shooter.expr = 'happy'; shooter.exprTimer = 1.0;
+        }
+        this.spawnFloat(a.x, a.y - (a.isBoss ? 70 : 44), p.isPetOrb ? `Pet -${dmg}` : p.isNuke ? `☢️ -${dmg}` : `-${dmg}`, p.isNuke || p.isPow ? '#fde047' : '#ef4444');
         if (a.hp <= 0) {
           a.alive = false; a.expr = 'ko';
           this.spawnBurst(a.x, a.y - 16, '#fde047', 30);
@@ -1412,10 +1472,107 @@ export class ArenaSemutApp {
         turns: this.turnNumber, rewardCoins, rewardGems, rewardStones, rewardXp, leveledUp, newLevel: this.profile.level,
         isBossBattle: this.isBossBattle, stageNum: this.activeStage ?? undefined,
       };
+      if (this.isBossBattle && winningTeam === myTeam) {
+        this.startExpeditionGacha(myTeam);
+      } else {
+        this.gachaActive = false;
+      }
       this.render();
       return true;
     }
     return false;
+  }
+
+  private stopGachaTimer() {
+    if (this.gachaInterval !== null) {
+      window.clearInterval(this.gachaInterval);
+      this.gachaInterval = null;
+    }
+  }
+
+  private startExpeditionGacha(winningTeam: 0 | 1 | 'draw') {
+    this.stopGachaTimer();
+    this.gachaActive = true;
+    this.gachaCards = rollExpeditionGachaDeck();
+    this.gachaWonLabels = [];
+    // Sort winning team by highest damageDealt FIRST!
+    const winners = this.ants
+      .filter((a) => a.team === winningTeam && !a.isBoss)
+      .sort((a, b) => (b.damageDealt ?? 0) - (a.damageDealt ?? 0));
+    this.gachaTurnOrder = winners.map((a) => a.id);
+    this.gachaPicksLeft = {};
+    for (const w of winners) this.gachaPicksLeft[w.id] = 2;
+    this.gachaPickerIdx = 0;
+    this.gachaTimer = 10;
+    this.gachaBotDelay = 0.85;
+
+    this.gachaInterval = window.setInterval(() => {
+      if (!this.gachaActive) { this.stopGachaTimer(); return; }
+      const pickerId = this.getCurrentGachaPickerId();
+      if (!pickerId) {
+        // Reveal remaining unpicked cards dimmed!
+        this.gachaCards.forEach((c) => { c.revealed = true; });
+        this.stopGachaTimer();
+        this.render();
+        return;
+      }
+      const picker = this.ants.find((a) => a.id === pickerId);
+      if (picker?.isBot) {
+        this.gachaBotDelay -= 0.25;
+        if (this.gachaBotDelay <= 0) {
+          this.pickRandomGachaCard(pickerId);
+          this.gachaBotDelay = 0.9;
+        }
+      } else {
+        this.gachaTimer = Math.max(0, this.gachaTimer - 0.25);
+        const tEl = this.root.querySelector('#as-gacha-timer');
+        if (tEl) tEl.textContent = `${Math.ceil(this.gachaTimer)}d`;
+        if (this.gachaTimer <= 0) {
+          this.pickRandomGachaCard(pickerId);
+        }
+      }
+    }, 250);
+  }
+
+  private getCurrentGachaPickerId(): string | null {
+    const anyLeft = this.gachaCards.some((c) => !c.pickedById);
+    if (!anyLeft || this.gachaTurnOrder.length === 0) return null;
+    for (let i = 0; i < this.gachaTurnOrder.length; i++) {
+      const idx = (this.gachaPickerIdx + i) % this.gachaTurnOrder.length;
+      const pid = this.gachaTurnOrder[idx];
+      if ((this.gachaPicksLeft[pid] ?? 0) > 0) return pid;
+    }
+    return null;
+  }
+
+  private pickRandomGachaCard(pickerId: string) {
+    const avail = this.gachaCards.filter((c) => !c.pickedById);
+    if (avail.length === 0) return;
+    const chosen = avail[Math.floor(Math.random() * avail.length)];
+    this.pickGachaCard(pickerId, chosen.index);
+  }
+
+  private pickGachaCard(pickerId: string, cardIdx: number) {
+    const card = this.gachaCards[cardIdx];
+    if (!card || card.pickedById) return;
+    const picker = this.ants.find((a) => a.id === pickerId);
+    card.pickedById = pickerId;
+    card.pickedByName = picker?.name ?? 'Pemain';
+    card.revealed = true;
+    this.gachaPicksLeft[pickerId] = Math.max(0, (this.gachaPicksLeft[pickerId] ?? 0) - 1);
+    const isMe = this.isOnline ? pickerId === this.myPlayerId : pickerId === 'a1' || !picker?.isBot;
+    if (isMe) {
+      const prizeTxt = applyGachaReward(this.profile, card);
+      this.gachaWonLabels.push(prizeTxt);
+      arenaSfx.powerup();
+    }
+    this.gachaPickerIdx = (this.gachaPickerIdx + 1) % Math.max(1, this.gachaTurnOrder.length);
+    this.gachaTimer = 10;
+    if (!this.getCurrentGachaPickerId()) {
+      this.gachaCards.forEach((c) => { c.revealed = true; });
+      this.stopGachaTimer();
+    }
+    this.render();
   }
 
   private endTurn() {
@@ -1427,7 +1584,7 @@ export class ArenaSemutApp {
     this.wind = Number(((Math.random() - 0.5) * 4.4).toFixed(1));
     this.turnTimer = 30; this.phase = 'aim'; this.camManual = false; this.walkDistAccum = 0; this.botThinkTimer = 0.95;
     const a = this.ants[next];
-    a.energy = a.maxEnergy; a.attackMode = 'normal'; a.attackCombo = []; a.usedItems = []; a.teleportActive = false; a.powActive = false;
+    a.energy = a.maxEnergy; a.attackMode = 'normal'; a.attackCombo = []; a.usedItems = []; a.teleportActive = false; a.nukeActive = false; a.shieldActive = false; a.noWindShot = false; a.powActive = false;
     if (this.isOnline && this.mp.role === 'host') {
       this.mp.send({ type: 'TURN_SYNC', activeSeat: this.activeSeat, wind: this.wind, turnNumber: this.turnNumber, ants: this.ants });
     }
@@ -1639,12 +1796,16 @@ export class ArenaSemutApp {
     const aura = getAuraInfo(Math.max(a.forgeLevel, a.armorLevel));
     const armor = ARMOR_CATALOG[a.armorItem] ?? ARMOR_CATALOG.tunik_daun;
     const pants = PANTS_CATALOG[a.pantsItem] ?? PANTS_CATALOG.celana_kain;
-    const wDef = WEAPON_CATALOG[a.weaponItem] ?? WEAPON_CATALOG.ketapel_kayu;
     const sq = a.squash * 0.16;
     const blink = a.expr === 'idle' && Math.sin(t * 0.35 + a.seatIndex * 2.1) > 0.965;
 
     ctx.save(); ctx.translate(a.x, a.y);
     ctx.fillStyle = 'rgba(28,42,18,0.28)'; ctx.beginPath(); ctx.ellipse(0, 1, 21, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (a.shieldActive) {
+      ctx.save(); ctx.strokeStyle = '#818cf8'; ctx.fillStyle = 'rgba(129,140,248,0.18)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, -24, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
 
     if (Math.max(a.forgeLevel, a.armorLevel) >= 3) {
       ctx.save(); ctx.strokeStyle = aura.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.52 + Math.sin(t * 2) * 0.2;
@@ -1665,12 +1826,8 @@ export class ArenaSemutApp {
     ctx.save(); ctx.scale(1 + sq, 1 - sq);
     ctx.save(); ctx.scale(a.facing, 1);
 
-    // Back Wings
-    if (a.wing !== 'none') {
-      ctx.save(); ctx.translate(-9, -25); ctx.rotate(-0.5 + Math.sin(t * 2.5) * 0.25);
-      ctx.fillStyle = WING_CATALOG[a.wing].color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.ellipse(-11, -3, 13, 6.8, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
+    // Graceful animated multi-layered wings!
+    drawAnimatedWings(ctx, a.wing, performance.now() / 1000, a.seatIndex);
 
     // Glossy Striped Ant Abdomen behind waist
     ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.3;
@@ -1804,18 +1961,8 @@ export class ArenaSemutApp {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -26, 3.8, 0.1, Math.PI - 0.1); ctx.stroke();
     }
 
-    // Foreground Arm & Weapon drawn IN FRONT of head/body so barrel direction is unmistakably visible!
-    ctx.save(); ctx.translate(5, -20);
-    const rad = (a.angle * Math.PI) / 180;
-    ctx.rotate(-rad);
-    ctx.fillStyle = wDef.color; ctx.strokeStyle = a.powActive ? '#fde047' : '#3b1e0a'; ctx.lineWidth = a.powActive ? 3 : 2.4;
-    ctx.beginPath(); ctx.roundRect(0, -5.5, 29, 11, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = a.powActive ? '#ec4899' : wDef.accent; ctx.fillRect(22, -6.5, 7.5, 13);
-    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(29, 0, 2, 4.2, 0, 0, Math.PI * 2); ctx.fill();
-    // Hand gripping cannon
-    ctx.fillStyle = a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(2, 2, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    // Foreground Weapon (actual FRUIT thrown for fruit weapons, or evolved cannon at +6/+9/+12!)
+    drawHeldWeapon(ctx, a.weaponItem, a.forgeLevel, a.angle, a.powActive);
 
     ctx.restore(); ctx.restore();
 
@@ -2012,34 +2159,94 @@ export class ArenaSemutApp {
             </div>
 
             <div class="as-b-right">
-              <button class="as-b-util" data-as="item" data-iid="teleport" title="Pesawat Kertas (Z)">✈️<small>Z</small></button>
-              <button class="as-b-util" data-as="item" data-iid="heal" title="Madu Pulih (X)">🍯<small>X</small></button>
+              ${(this.profile.loadoutItems ?? ['teleport', 'heal', 'nuke']).slice(0, 3).map((iid, idx) => {
+                const it = ITEMS[iid];
+                const hk = idx === 0 ? 'Z' : idx === 1 ? 'X' : 'V';
+                return `<button class="as-b-util" data-as="item" data-iid="${iid}" title="${it.name} (${hk} · ${it.energyCost}⚡)">${it.icon}<small>${hk}</small></button>`;
+              }).join('')}
               <button class="as-b-util" data-as="clear-combo" title="Reset Combo (C)">↺<small>C</small></button>
               ${rightTiles.map((m) => `<button class="as-b-tile" data-as="combo-add" data-mid="${m.id}" title="${m.desc}"><span>${m.shortLabel}</span><small>${m.energyCost}</small></button>`).join('')}
-              <button class="as-b-fire-orb" id="as-fire-btn" data-as="pow" title="Amarah POW! Penuh 100% = klik / tekan P untuk aktifkan tembakan super! (Tembak: tahan SPASI atau tarik semut)"><span>POW</span><small>0%</small></button>
+              <button class="as-b-fire-orb" id="as-fire-btn" data-as="pow" title="Amarah! Penuh 100% = klik / tekan P untuk aktifkan tembakan super! (Tembak: tahan SPASI atau tarik semut)"><span>AMARAH</span><small>0%</small></button>
             </div>
           </section>
         </div>
 
-        ${this.matchResult ? `<div class="modal-backdrop">
-          <div class="modal-card" style="text-align:center;font-family:'Nunito',sans-serif;border:3.5px solid #3b1e0a">
-            <div style="font-size:46px">🏆</div>
-            <h2 style="font-family:'Baloo 2',sans-serif">${this.matchResult.winningTeam === 'draw' ? 'Seri!' : `${esc(this.matchResult.winnerNames.join(' & '))} Menang!`}</h2>
-            <p class="modal-sub">Selesai dalam ${this.matchResult.turns} giliran.</p>
-            ${this.matchResult.leveledUp ? `<div class="as-lvup-banner">🎉 NAIK LEVEL ke LV.${this.matchResult.newLevel ?? this.profile.level}! (+55 HP · +4 ATK · +3 DEF · +140 Koin · +18 Bintang Madu · +1 Batu Lv.2)</div>` : ''}
-            ${this.matchResult.rewardCoins ? `<div class="as-toast" style="margin:0 0 10px">🎁 +${this.matchResult.rewardCoins} Koin · +${this.matchResult.rewardGems ?? 0} Bintang Madu · +${this.matchResult.rewardXp ?? 0} EXP${this.matchResult.rewardStones?.length ? `<br>Bahan: ${this.matchResult.rewardStones.map((id) => MATERIAL_CATALOG[id].name).join(', ')}` : ''}</div>` : ''}
-            <div class="as-xp-bar" style="width:100%;margin:0 0 12px">
-              <div class="as-xp-fill" style="width:${Math.min(100, (this.profile.xp / xpNeededForLevel(this.profile.level)) * 100)}%"></div>
-              <span class="as-xp-lbl">LV.${this.profile.level} · EXP ${this.profile.xp} / ${xpNeededForLevel(this.profile.level)}</span>
-            </div>
-            <div class="modal-actions" style="justify-content:center;gap:10px">
-              <button class="as-btn-soft" data-as="leave-game">⬅ Pulau Utama</button>
-              <button class="as-btn-primary" data-as="rematch">🔄 Main Lagi</button>
-            </div>
-          </div>
-        </div>` : ''}
+        ${this.matchResult && this.gachaActive ? this.renderGachaModal() : this.matchResult ? this.renderResultModal() : ''}
       </div>
     `;
+  }
+
+  private gachaCardArt(card: GachaCard): string {
+    if (card.kind === 'mat' && card.matId) return materialSvg(card.matId, 38);
+    if (card.kind === 'weapon' && card.weaponId) return weaponSvg(card.weaponId, 42, 0);
+    if (card.kind === 'wing' && card.wingId) return wingSvg(card.wingId, 42);
+    if (card.kind === 'gem') return currencyIcon('gem', 34);
+    return currencyIcon('gold', 34);
+  }
+
+  private renderGachaModal(): string {
+    const pickerId = this.getCurrentGachaPickerId();
+    const picker = pickerId ? this.ants.find((a) => a.id === pickerId) : null;
+    const isMyPick = Boolean(pickerId && (this.isOnline ? pickerId === this.myPlayerId : pickerId === 'a1' || !picker?.isBot));
+    const dmgBoard = this.gachaTurnOrder
+      .map((id) => {
+        const a = this.ants.find((x) => x.id === id);
+        return a ? `${esc(a.name)}: <b>${a.damageDealt ?? 0}</b> dmg` : '';
+      })
+      .filter(Boolean)
+      .join(' · ');
+
+    return `<div class="modal-backdrop">
+      <div class="modal-card" style="max-width:560px;text-align:center;font-family:'Nunito',sans-serif;border:3.5px solid #c9922c">
+        <h2 style="margin:0 0 4px;font-family:'Baloo 2',sans-serif">🃏 Gacha Hadiah Ngarai Ekspedisi!</h2>
+        <div style="font-size:11.5px;font-weight:800;color:#78350f;margin-bottom:4px">Urutan damage tertinggi: ${dmgBoard}</div>
+        <div style="font-size:12.5px;font-weight:800;color:#9a3412">
+          ${pickerId ? (isMyPick ? `Giliranmu! Pilih <b>${this.gachaPicksLeft[pickerId] ?? 0} kartu lagi</b> · <span id="as-gacha-timer">${Math.ceil(this.gachaTimer)}d</span>` : `⏳ ${esc(picker?.name ?? 'Kawan')} sedang memilih kartu...`) : '✨ Semua kartu terbuka!'}
+        </div>
+        <div class="as-gacha-grid">
+          ${this.gachaCards.map((c) => {
+            const picked = Boolean(c.pickedById);
+            const shown = picked || c.revealed;
+            const canClick = isMyPick && !picked && Boolean(pickerId);
+            return `<button class="as-gacha-card rarity-${c.rarity} ${shown ? 'revealed' : ''} ${c.revealed && !picked ? 'dim' : ''}" data-as="pick-gacha" data-idx="${c.index}" ${canClick ? '' : 'disabled'}>
+              ${shown ? `${this.gachaCardArt(c)}<span class="as-rarity-tag ${c.rarity}">${c.rarity}</span><span>${esc(c.label)}</span>${picked ? `<small style="color:#9a3412">${esc(c.pickedByName ?? '')}</small>` : ''}` : `<span style="font-size:28px">❓</span><span>Kartu #${c.index + 1}</span>`}
+            </button>`;
+          }).join('')}
+        </div>
+        ${this.gachaWonLabels.length > 0 ? `<div style="font-size:11.5px;font-weight:800;color:#15803d;margin-bottom:8px">Didapat: ${this.gachaWonLabels.map(esc).join(', ')}</div>` : ''}
+        ${!pickerId ? `<button class="as-btn-primary" data-as="close-gacha">🎁 Lihat Ringkasan Hadiah</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  private renderResultModal(): string {
+    const r = this.matchResult!;
+    const matCounts = new Map<MaterialId, number>();
+    for (const m of r.rewardStones ?? []) matCounts.set(m, (matCounts.get(m) ?? 0) + 1);
+
+    return `<div class="modal-backdrop">
+      <div class="modal-card" style="text-align:center;font-family:'Nunito',sans-serif;border:3.5px solid #3b1e0a">
+        <div style="font-size:44px">🏆</div>
+        <h2 style="font-family:'Baloo 2',sans-serif">${r.winningTeam === 'draw' ? 'Seri!' : `${esc(r.winnerNames.join(' & '))} Menang!`}</h2>
+        <p class="modal-sub">Selesai dalam ${r.turns} giliran.</p>
+        ${r.leveledUp ? `<div class="as-lvup-banner">🎉 NAIK LEVEL ke LV.${r.newLevel ?? this.profile.level}! (+55 HP · +4 ATK · +3 DEF · +140 Koin · +18 Bintang Madu · +1 Batu Lv.2)</div>` : ''}
+        <div class="as-reward-grid">
+          ${r.rewardCoins ? `<div class="as-reward-chip">${currencyIcon('gold', 34)}<b>+${r.rewardCoins}</b><span>Koin</span></div>` : ''}
+          ${r.rewardGems ? `<div class="as-reward-chip">${currencyIcon('gem', 34)}<b>+${r.rewardGems}</b><span>Bintang</span></div>` : ''}
+          ${r.rewardXp ? `<div class="as-reward-chip"><span style="font-size:28px;line-height:34px">⭐</span><b>+${r.rewardXp}</b><span>EXP</span></div>` : ''}
+          ${Array.from(matCounts.entries()).map(([mid, qty]) => `<div class="as-reward-chip">${materialSvg(mid, 34)}<b>×${qty}</b><span>${MATERIAL_CATALOG[mid].name.replace('Batu Tempa ', 'Batu ')}</span></div>`).join('')}
+        </div>
+        ${this.gachaWonLabels.length > 0 ? `<div style="font-size:11.5px;font-weight:800;color:#7c3aed;margin:0 0 10px">🃏 Gacha: ${this.gachaWonLabels.map(esc).join(' · ')}</div>` : ''}
+        <div class="as-xp-bar" style="width:100%;margin:0 0 12px">
+          <div class="as-xp-fill" style="width:${Math.min(100, (this.profile.xp / xpNeededForLevel(this.profile.level)) * 100)}%"></div>
+          <span class="as-xp-lbl">LV.${this.profile.level} · EXP ${this.profile.xp} / ${xpNeededForLevel(this.profile.level)}</span>
+        </div>
+        <div class="modal-actions" style="justify-content:center;gap:10px">
+          <button class="as-btn-soft" data-as="leave-game">⬅ Pulau Utama</button>
+          <button class="as-btn-primary" data-as="rematch">🔄 Main Lagi</button>
+        </div>
+      </div>
+    </div>`;
   }
 
   private syncHudDom() {
@@ -2069,7 +2276,7 @@ export class ArenaSemutApp {
       }
     }
     const portAng = this.root.querySelector('#as-b-port-ang');
-    if (portAng) portAng.textContent = isOwnTurn ? `${Math.round(active.angle)}° · POW ${Math.round(active.rage)}%` : 'Lawan';
+    if (portAng) portAng.textContent = isOwnTurn ? `${Math.round(active.angle)}° · Amarah ${Math.round(active.rage)}%` : 'Lawan';
     const wLock = this.root.querySelector('#as-b-wlock'); if (wLock) wLock.textContent = `🔒 ${WEAPON_CATALOG[active.weaponItem]?.name ?? 'Meriam Kayu'}`;
 
     const lastPill = this.root.querySelector('#as-b-last-shot');
@@ -2111,7 +2318,9 @@ export class ArenaSemutApp {
     if (comboStrip) {
       if (this.phase === 'drop') comboStrip.textContent = '🪂 Atur posisi mendaratmu! (↓ turun lebih cepat)';
       else if (!isOwnTurn) comboStrip.textContent = 'Menunggu giliranmu...';
-      else if (active.powActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">⚡ POW SUPER SIAP!</span>`;
+      else if (active.powActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">⚡ AMARAH SUPER SIAP!</span>`;
+      else if (active.nukeActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">☢️ BOM NUKLIR SIAP!</span>`;
+      else if (active.noWindShot) comboStrip.innerHTML = `<span class="as-b-combo-tag">🎯 TANPA ANGIN!</span>`;
       else if (active.teleportActive) comboStrip.innerHTML = `<span class="as-b-combo-tag">✈️ Terbang</span>`;
       else if (active.attackCombo.length === 0) comboStrip.textContent = 'Combo: Normal (klik tile kanan untuk combo!)';
       else {
@@ -2144,7 +2353,7 @@ export class ArenaSemutApp {
       const id = b.dataset.iid as ItemId | undefined;
       if (!id) { b.disabled = !can || active.attackCombo.length === 0; return; }
       const used = active.usedItems.includes(id);
-      b.classList.toggle('active', id === 'teleport' && active.teleportActive);
+      b.classList.toggle('active', (id === 'teleport' && active.teleportActive) || (id === 'nuke' && Boolean(active.nukeActive)) || (id === 'shield' && Boolean(active.shieldActive)) || (id === 'focus' && Boolean(active.noWindShot)));
       b.disabled = !can || used || active.energy < ITEMS[id].energyCost || (id === 'heal' && active.healCharges <= 0);
     });
     const fBtn = this.root.querySelector<HTMLButtonElement>('#as-fire-btn');
@@ -2156,12 +2365,12 @@ export class ArenaSemutApp {
       fBtn.classList.toggle('pow-ready', powReady);
       fBtn.classList.toggle('pow-active', isOwnTurn && active.powActive);
       fBtn.innerHTML = !isOwnTurn
-        ? '<span>POW</span><small>—</small>'
+        ? '<span>AMARAH</span><small>—</small>'
         : active.powActive
-          ? '<span>POW!</span><small>AKTIF</small>'
+          ? '<span>AMARAH!</span><small>AKTIF</small>'
           : powReady
-            ? '<span>POW!</span><small>SIAP</small>'
-            : `<span>POW</span><small>${ragePct}%</small>`;
+            ? '<span>AMARAH!</span><small>SIAP</small>'
+            : `<span>AMARAH</span><small>${ragePct}%</small>`;
     }
   }
 
@@ -2381,6 +2590,25 @@ export class ArenaSemutApp {
             if (this.isOnline && this.mp.role === 'host') this.syncOnlineLobby();
             this.render(); return;
           case 'start-local': this.startLocalMatch(); return;
+          case 'toggle-loadout': {
+            const r = toggleLoadoutItem(this.profile, el.dataset.id as ItemId);
+            this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return;
+          }
+          case 'random-face': {
+            const freeMouths: MouthId[] = ['senyum', 'seringai', 'kaget', 'lidah', 'kucing_w'];
+            this.profile.eyeStyle = EYE_STYLES[Math.floor(Math.random() * EYE_STYLES.length)].id;
+            this.profile.earStyle = EAR_STYLES[Math.floor(Math.random() * EAR_STYLES.length)].id;
+            this.profile.mouth = freeMouths[Math.floor(Math.random() * freeMouths.length)];
+            this.profile.bodyColor = BODY_COLORS[Math.floor(Math.random() * BODY_COLORS.length)].hex;
+            saveProfile(this.profile); arenaSfx.powerup(); this.setToast('🎲 Gaya & warna semut diacak!'); this.render(); return;
+          }
+          case 'pick-gacha': {
+            const pid = this.getCurrentGachaPickerId();
+            if (pid) this.pickGachaCard(pid, Number(el.dataset.idx));
+            return;
+          }
+          case 'close-gacha':
+            this.stopGachaTimer(); this.gachaActive = false; this.render(); return;
           case 'exp-ally':
             this.expeditionAlly = (el.dataset.val === 'bot' ? 'bot' : 'solo');
             this.render(); return;
@@ -2478,7 +2706,7 @@ export class ArenaSemutApp {
             }
             return;
           case 'leave-room': this.mp.destroy(); this.onlineCode = ''; this.onlineLobby = []; this.render(); return;
-          case 'leave-game': this.stopLoop(); this.mp.destroy(); this.isOnline = false; this.screen = 'island'; this.setToast(''); this.render(); return;
+          case 'leave-game': this.stopLoop(); this.gachaActive = false; this.stopGachaTimer(); this.mp.destroy(); this.isOnline = false; this.screen = 'island'; this.setToast(''); this.render(); return;
           case 'combo-add': this.addComboChip(el.dataset.mid as AttackModeId); return;
           case 'clear-combo': this.clearAttackCombo(); return;
           case 'item': this.useItem(el.dataset.iid as ItemId); return;

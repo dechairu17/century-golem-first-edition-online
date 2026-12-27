@@ -102,16 +102,16 @@ export class HubView {
             </p>
             <div class="hub-hero-stats">
               <span class="hub-stat-pill">🟢 ${liveCount} Game Aktif</span>
-              <span class="hub-stat-pill">👥 2–8 Pemain</span>
+              <span class="hub-stat-pill">👥 Solo – 5 Pemain</span>
               <span class="hub-stat-pill">🤖 Bot AI & Online Room</span>
-              <span class="hub-stat-pill">⚡ Gratis di Browser</span>
+              <span class="hub-stat-pill">🎨 Ilustrasi AI Orisinal</span>
             </div>
             <div class="hub-hero-actions">
-              <button class="hub-btn-primary" data-hub-action="play-game" data-game="century-golem" data-tab="local">
-                ▶ Main Century: Golem
+              <button class="hub-btn-primary" data-hub-action="play-game" data-game="arena-semut" data-tab="local">
+                ▶ Main Arena Semut
               </button>
-              <button class="hub-btn-secondary" data-hub-action="play-game" data-game="century-golem" data-tab="host">
-                🔒 Mabar Online
+              <button class="hub-btn-secondary" data-hub-action="play-game" data-game="century-golem" data-tab="local">
+                💎 Century: Golem
               </button>
             </div>
           </section>

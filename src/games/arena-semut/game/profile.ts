@@ -18,8 +18,10 @@ import type {
   ArmorId,
   BubbleId,
   CurrencyKind,
+  GachaCard,
   GlassesId,
   HatId,
+  ItemId,
   MaterialId,
   MouthId,
   PantsId,
@@ -87,6 +89,7 @@ export function defaultProfile(): PlayerProfile {
     lastCheckinDate: '',
     checkinStreak: 0,
     claimedQuests: [],
+    loadoutItems: ['teleport', 'heal', 'nuke'],
   };
 }
 
@@ -116,6 +119,10 @@ export function loadProfile(): PlayerProfile {
       armorSockets: { ...(parsed.armorSockets ?? {}) },
       materials: { ...base.materials, ...(parsed.materials ?? {}) },
       claimedQuests: Array.isArray(parsed.claimedQuests) ? parsed.claimedQuests : [],
+      loadoutItems:
+        Array.isArray(parsed.loadoutItems) && parsed.loadoutItems.length > 0
+          ? parsed.loadoutItems.slice(0, 3)
+          : [...base.loadoutItems],
     };
     // Migrate legacy stones count into stone_1 if coming from v1
     if (!localStorage.getItem(STORAGE_KEY) && typeof parsed.stones === 'number' && parsed.stones > 0) {
@@ -423,6 +430,64 @@ export function smeltMaterial(p: PlayerProfile, id: MaterialId): { ok: boolean; 
 
 export function todayStamp(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+export function toggleLoadoutItem(p: PlayerProfile, itemId: ItemId): { ok: boolean; msg: string } {
+  if (!Array.isArray(p.loadoutItems)) p.loadoutItems = ['teleport', 'heal', 'nuke'];
+  const idx = p.loadoutItems.indexOf(itemId);
+  if (idx >= 0) {
+    if (p.loadoutItems.length <= 1) return { ok: false, msg: 'Minimal bawa 1 barang!' };
+    p.loadoutItems.splice(idx, 1);
+    saveProfile(p);
+    return { ok: true, msg: 'Barang dilepas dari tas tempur.' };
+  }
+  if (p.loadoutItems.length >= 3) {
+    p.loadoutItems.shift();
+  }
+  p.loadoutItems.push(itemId);
+  saveProfile(p);
+  return { ok: true, msg: 'Barang bawaan diperbarui!' };
+}
+
+export function applyGachaReward(p: PlayerProfile, card: GachaCard): string {
+  if (card.kind === 'mat' && card.matId) {
+    addMaterial(p, card.matId, card.amount);
+    saveProfile(p);
+    return `${card.label}`;
+  }
+  if (card.kind === 'gold') {
+    p.coins += card.amount;
+    saveProfile(p);
+    return `+${card.amount} Koin Emas`;
+  }
+  if (card.kind === 'gem') {
+    p.gems += card.amount;
+    saveProfile(p);
+    return `+${card.amount} Bintang Madu`;
+  }
+  if (card.kind === 'weapon' && card.weaponId) {
+    if (p.ownedWeapons.includes(card.weaponId)) {
+      p.gems += 120;
+      saveProfile(p);
+      return `${card.label} (duplikat → +120 Bintang Madu)`;
+    }
+    p.ownedWeapons.push(card.weaponId);
+    p.weaponLevels[card.weaponId] = 0;
+    saveProfile(p);
+    return `Senjata Langka: ${card.label}!`;
+  }
+  if (card.kind === 'wing' && card.wingId) {
+    if (p.ownedWings.includes(card.wingId)) {
+      p.gems += 95;
+      saveProfile(p);
+      return `${card.label} (duplikat → +95 Bintang Madu)`;
+    }
+    p.ownedWings.push(card.wingId);
+    saveProfile(p);
+    return `Sayap Langka: ${card.label}!`;
+  }
+  saveProfile(p);
+  return card.label;
 }
 
 export function claimDailyCheckin(p: PlayerProfile): { ok: boolean; msg: string } {

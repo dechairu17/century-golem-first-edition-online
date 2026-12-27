@@ -22,10 +22,11 @@ import {
   calcSocketBonus,
   forgeCoinCost,
   getTierCrestMeta,
+  getWeaponEvolution,
   starsText,
 } from '../game/catalog';
 import { todayStamp, xpNeededForLevel } from '../game/profile';
-import { MAPS } from '../game/physics';
+import { ALL_ITEM_IDS, ITEMS, MAPS } from '../game/physics';
 import type {
   ArmorId,
   BotDifficulty,
@@ -309,10 +310,12 @@ export function renderShop(s: ViewState): string {
       .map((w) => {
         const owned = s.profile.ownedWeapons.includes(w.id);
         const equipped = s.profile.equippedWeapon === w.id;
+        const lv = s.profile.weaponLevels[w.id] ?? 0;
+        const evo = getWeaponEvolution(w.id, lv);
         return `<div class="as-item-card">
-          <div class="as-item-card-title">${w.name}</div>
-          <div class="as-item-art-box">${weaponSvg(w.id, 62)}</div>
-          <div class="as-item-stars">${starsText(w.stars)}</div>
+          <div class="as-item-card-title">${w.name}${lv > 0 ? ` +${lv}` : ''}</div>
+          <div class="as-item-art-box">${weaponSvg(w.id, 62, lv)}</div>
+          <div class="as-item-stars">${starsText(w.stars)}${evo.badge ? ` <small style="color:#7c3aed">${evo.badge}</small>` : ''}</div>
           <div class="as-item-stats">ATK +${w.atk} · DEF +${w.def}<br>HP +${w.hp} · LUCK +${w.luck}</div>
           <div class="as-price-row">${owned ? 'Dimiliki' : `${currencyIcon(w.currency, 16)} ${w.price}`}</div>
           <button class="as-buy-btn ${equipped ? 'equipped' : owned ? 'equip' : ''}" data-as="buy-weapon" data-id="${w.id}">
@@ -505,7 +508,7 @@ export function renderForge(s: ViewState): string {
     ? WEAPON_CATALOG[s.profile.equippedWeapon].name
     : ARMOR_CATALOG[s.profile.equippedArmor].name;
   const gearArt = isW
-    ? weaponSvg(s.profile.equippedWeapon, 64)
+    ? weaponSvg(s.profile.equippedWeapon, 64, curLv)
     : armorSvg(s.profile.equippedArmor, 64);
   const sockets = isW
     ? (s.profile.weaponSockets[s.profile.equippedWeapon] ?? [])
@@ -723,7 +726,7 @@ export function renderBag(s: ViewState): string {
   if (s.bagTab === 'gear') {
     const ws = s.profile.ownedWeapons.map((id) => {
       const w = WEAPON_CATALOG[id]; const lv = s.profile.weaponLevels[id] ?? 0; const eq = s.profile.equippedWeapon === id;
-      return `<button class="as-inv-cell ${eq ? 'selected' : ''}" data-as="buy-weapon" data-id="${id}" title="${w.name}">${weaponSvg(id, 42)}<span>${w.name.replace('Mortir ', '').replace('Meriam ', '')}</span><span class="as-qty-badge">+${lv}</span></button>`;
+      return `<button class="as-inv-cell ${eq ? 'selected' : ''}" data-as="buy-weapon" data-id="${id}" title="${w.name}">${weaponSvg(id, 42, lv)}<span>${w.name.replace('Mortir ', '').replace('Meriam ', '')}</span><span class="as-qty-badge">+${lv}</span></button>`;
     });
     const arm = s.profile.ownedArmors.map((id) => {
       const a = ARMOR_CATALOG[id]; const lv = s.profile.armorLevels[id] ?? 0; const eq = s.profile.equippedArmor === id;
@@ -773,6 +776,22 @@ export function renderBag(s: ViewState): string {
   return windowShell('🎒 Karakter & Tas', body, s.profile, s.toast, s.toastErr);
 }
 
+function renderLoadoutPicker(s: ViewState): string {
+  const chosen = s.profile.loadoutItems ?? ['teleport', 'heal', 'nuke'];
+  return `<div class="as-loadout-box">
+    <div style="font-size:11.5px;font-weight:800;color:#78350f">🎒 Barang Bawaan (${chosen.length}/3 dipilih — klik untuk ganti):</div>
+    <div class="as-loadout-row">
+      ${ALL_ITEM_IDS.map((id) => {
+        const it = ITEMS[id];
+        const on = chosen.includes(id);
+        return `<button class="as-loadout-chip ${on ? 'active' : ''}" data-as="toggle-loadout" data-id="${id}" title="${it.name} (${it.energyCost}⚡)">
+          <span>${it.icon}</span><b>${it.shortLabel}</b><small>${it.energyCost}⚡</small>
+        </button>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
 // ==================== 5. NGARAI EKSPEDISI (PILIH BEBAS, TANPA TAHAP, BISA SOLO) ====================
 export function renderExpedition(s: ViewState): string {
   const bossIcon = (k: 'butterfly' | 'sage' | 'demon') => (k === 'butterfly' ? '🦋' : k === 'sage' ? '🌀' : '👹');
@@ -787,26 +806,30 @@ export function renderExpedition(s: ViewState): string {
       </div>
       <div style="font-size:12px;font-weight:800;color:#3b1e0a">Boss: ${bossIcon(st.bossKind)} ${st.bossName} (${st.bossHp} HP)</div>
       <div style="font-size:11px;font-weight:700;color:#6b4b32">${st.desc}</div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;font-weight:800">
+      <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;font-weight:800;flex-wrap:wrap">
         <span>${currencyIcon('gold', 15)} +${st.rewardCoins}</span>
         <span>${currencyIcon('gem', 15)} +${st.rewardGems}</span>
         <span style="color:#0284c7">+${st.rewardXp} EXP</span>
+        ${st.rewardStones.map((m) => `<span title="${MATERIAL_CATALOG[m].name}" style="display:inline-flex">${materialSvg(m, 20)}</span>`).join('')}
       </div>
       <button class="as-btn-gold" data-as="start-boss" data-stage="${st.stage}">
-        ${s.expeditionAlly === 'solo' ? '🧍 Tantang Solo!' : '🤝 Tantang (+ Bot Kawan)'}
+        ${s.expeditionAlly === 'solo' ? '🧍 Tantang Solo! (+ Gacha)' : '🤝 Tantang (+ Bot & Gacha)'}
       </button>
     </div>`;
   }).join('');
-  const header = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px 0;flex-wrap:wrap">
-    <div style="display:flex;flex-direction:column;gap:4px">
-      <div style="font-size:12.5px;font-weight:800;color:#573619">Pilih bebas arena mana saja (tanpa terkunci tahap)! 🛡️ <b>Peta anti-bolong</b> saat diserang.</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <span style="font-size:11.5px;font-weight:800;color:#78350f">Mode Main:</span>
-        <button class="as-filter-chip ${s.expeditionAlly === 'solo' ? 'active' : ''}" data-as="exp-ally" data-val="solo">🧍 Solo (Sendiri)</button>
-        <button class="as-filter-chip ${s.expeditionAlly === 'bot' ? 'active' : ''}" data-as="exp-ally" data-val="bot">🤖 + Bot Kawan</button>
+  const header = `<div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px 0">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:12.5px;font-weight:800;color:#573619">Pilih bebas arena mana saja! 🛡️ <b>Peta anti-bolong</b> · 🃏 <b>Gacha 8 Kartu</b> setelah menang!</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span style="font-size:11.5px;font-weight:800;color:#78350f">Mode Main:</span>
+          <button class="as-filter-chip ${s.expeditionAlly === 'solo' ? 'active' : ''}" data-as="exp-ally" data-val="solo">🧍 Solo (Sendiri)</button>
+          <button class="as-filter-chip ${s.expeditionAlly === 'bot' ? 'active' : ''}" data-as="exp-ally" data-val="bot">🤖 + Bot Kawan</button>
+        </div>
       </div>
+      <button class="as-btn-primary" data-as="open-coop">🤝 Co-op Online Bareng Teman</button>
     </div>
-    <button class="as-btn-primary" data-as="open-coop">🤝 Co-op Online Bareng Teman</button>
+    ${renderLoadoutPicker(s)}
   </div>`;
   return windowShell('👑 Ngarai Ekspedisi', `${header}<div class="as-stage-grid">${cards}</div>`, s.profile, s.toast, s.toastErr);
 }
@@ -842,6 +865,7 @@ export function renderArenaLobby(s: ViewState): string {
             </label>`
           : ''
       }
+      ${renderLoadoutPicker(s)}
       <div style="display:flex;justify-content:flex-end;margin-top:6px">
         <button class="as-btn-primary" data-as="start-local">⚔️ Mulai Duel!</button>
       </div>
@@ -1057,8 +1081,9 @@ export function renderFaceSalon(s: ViewState): string {
           ${BODY_COLORS.map((c) => `<button class="as-color-dot ${s.profile.bodyColor === c.hex ? 'active' : ''}" data-as="body-color" data-color="${c.hex}" title="${c.label}" style="background:${c.hex};width:24px;height:24px"></button>`).join('')}
         </div>
         <div style="display:flex;gap:8px;width:100%;margin-top:4px">
-          <button class="as-btn-soft" style="flex:1" data-as="nav" data-to="bag">🎒 Buka Tas</button>
-          <button class="as-btn-primary" style="flex:1" data-as="nav" data-to="arena">▶ Siap Main!</button>
+          <button class="as-btn-soft" style="flex:1" data-as="random-face">🎲 Acak</button>
+          <button class="as-btn-soft" style="flex:1" data-as="nav" data-to="bag">🎒 Tas</button>
+          <button class="as-btn-primary" style="flex:1" data-as="nav" data-to="arena">▶ Main!</button>
         </div>
       </div>
 

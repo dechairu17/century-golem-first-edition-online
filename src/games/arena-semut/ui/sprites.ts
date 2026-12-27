@@ -8,6 +8,7 @@ import {
   WEAPON_CATALOG,
   WING_CATALOG,
   getAuraInfo,
+  getWeaponEvolution,
 } from '../game/catalog';
 import type {
   ArmorId,
@@ -44,66 +45,82 @@ export function currencyIcon(kind: 'gold' | 'gem', size = 20): string {
   </svg>`;
 }
 
-// ==================== WEAPON ILLUSTRATIONS ====================
-export function weaponSvg(id: WeaponItemId, size = 60): string {
-  switch (id) {
-    case 'ketapel_kayu':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <rect x="10" y="25" width="38" height="14" rx="6" transform="rotate(-18 30 32)" fill="#92400e" stroke="#3b1e0a" stroke-width="3"/>
-        <rect x="40" y="18" width="10" height="20" rx="3" transform="rotate(-18 45 28)" fill="#fbbf24" stroke="#3b1e0a" stroke-width="2.6"/>
-        <path d="M16 44l10-12 6 8-6 12z" fill="#78350f" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/>
-        <circle cx="28" cy="30" r="3" fill="#fde68a"/>
-      </svg>`;
-    case 'biji_ek':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <ellipse cx="32" cy="36" rx="18" ry="16" fill="#92400e" stroke="#3b1e0a" stroke-width="3"/>
-        <path d="M12 28c4-12 36-12 40 0-8 5-32 5-40 0z" fill="#d97706" stroke="#3b1e0a" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M32 18V9" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="26" cy="38" r="3.5" fill="#fde68a" opacity="0.55"/>
-      </svg>`;
-    case 'bom_semangka':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <ellipse cx="32" cy="34" rx="20" ry="18" fill="#16a34a" stroke="#3b1e0a" stroke-width="3"/>
-        <path d="M24 17c-5 10-5 24 0 34M32 16c-2 11-2 25 0 36M40 17c5 10 5 24 0 34" fill="none" stroke="#14532d" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M34 16c4-6 10-6 12-2" fill="none" stroke="#4d7c0f" stroke-width="3.5" stroke-linecap="round"/>
-        <ellipse cx="25" cy="27" rx="5" ry="3" transform="rotate(-24 25 27)" fill="#bbf7d0" opacity="0.7"/>
-      </svg>`;
-    case 'granat_nanas':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <path d="M32 22L22 9l10 5 4-8 2 10 10-5-10 12z" fill="#16a34a" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
-        <ellipse cx="32" cy="39" rx="16" ry="17" fill="#f59e0b" stroke="#3b1e0a" stroke-width="3"/>
-        <path d="M20 31l24 16M20 47l24-16M32 23v32" stroke="#b45309" stroke-width="2" opacity="0.7"/>
-        <ellipse cx="26" cy="34" rx="4" ry="2.6" transform="rotate(-25 26 34)" fill="#fef08a" opacity="0.75"/>
-      </svg>`;
-    case 'meriam_cabai':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <path d="M12 42c6-20 28-28 40-18 4 8-12 24-30 26-6 0-11-3-10-8z" fill="#dc2626" stroke="#3b1e0a" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M49 24c4-6 8-7 10-4" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>
-        <path d="M14 42l-6-4 5 8-3 5 8-3z" fill="#fde047" stroke="#f97316" stroke-width="1.5"/>
-        <ellipse cx="31" cy="29" rx="7" ry="2.5" transform="rotate(-25 31 29)" fill="#fecaca" opacity="0.75"/>
-      </svg>`;
-    case 'lontar_durian':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <path d="M32 9l5 9 10-4-2 10 10 4-8 8 6 9-11 2-2 10-8-7-8 7-2-10-11-2 6-9-8-8 10-4-2-10 10 4z" fill="#84cc16" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
-        <circle cx="32" cy="34" r="14" fill="#a3e635" stroke="#3f6212" stroke-width="2"/>
-        <circle cx="27" cy="29" r="3" fill="#fef08a" opacity="0.8"/>
-      </svg>`;
-    case 'kendi_madu':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <ellipse cx="32" cy="37" rx="18" ry="17" fill="#d97706" stroke="#3b1e0a" stroke-width="3"/>
-        <path d="M16 30c6 8 10-2 16 5s10-6 16-2c-1-10-8-16-16-16s-15 6-16 13z" fill="#fde047" stroke="#3b1e0a" stroke-width="2.2"/>
-        <rect x="21" y="13" width="22" height="8" rx="4" fill="#fef08a" stroke="#3b1e0a" stroke-width="2.6"/>
-        <circle cx="25" cy="41" r="3.5" fill="#fde68a" opacity="0.6"/>
-      </svg>`;
-    case 'petir_surya':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="20" fill="#fde047" opacity="0.3"/>
-        <path d="M22 10c20 8 20 36 0 44" fill="none" stroke="#06b6d4" stroke-width="6.5" stroke-linecap="round"/>
-        <path d="M22 10c20 8 20 36 0 44" fill="none" stroke="#3b1e0a" stroke-width="2.2" stroke-linecap="round"/>
-        <line x1="22" y1="10" x2="22" y2="54" stroke="#fef08a" stroke-width="2.4"/>
-        <polygon points="14,32 48,27 56,32 48,37" fill="#fde047" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
-      </svg>`;
-  }
+// ==================== WEAPON ILLUSTRATIONS (+6 / +9 / +12 EVOLUTION!) ====================
+export function weaponSvg(id: WeaponItemId, size = 60, level = 0): string {
+  const evo = getWeaponEvolution(id, level);
+  const aura =
+    evo.tier === 3
+      ? `<circle cx="32" cy="32" r="28" fill="#fde047" opacity="0.28"/><circle cx="32" cy="32" r="26" fill="none" stroke="#ec4899" stroke-width="2.5" stroke-dasharray="6 4"/>`
+      : evo.tier === 2
+        ? `<circle cx="32" cy="32" r="27" fill="#c084fc" opacity="0.24"/><circle cx="32" cy="32" r="25" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="8 4"/>`
+        : evo.tier === 1
+          ? `<circle cx="32" cy="32" r="25" fill="#38bdf8" opacity="0.2"/>`
+          : '';
+  const body = (() => {
+    switch (id) {
+      case 'ketapel_kayu':
+        return `<rect x="10" y="25" width="38" height="14" rx="6" transform="rotate(-18 30 32)" fill="${evo.tier > 0 ? evo.color : '#92400e'}" stroke="#3b1e0a" stroke-width="3"/>
+          <rect x="40" y="18" width="10" height="20" rx="3" transform="rotate(-18 45 28)" fill="${evo.tier > 0 ? evo.accent : '#fbbf24'}" stroke="#3b1e0a" stroke-width="2.6"/>
+          <path d="M16 44l10-12 6 8-6 12z" fill="#78350f" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/>
+          <circle cx="28" cy="30" r="3" fill="#fde68a"/>`;
+      case 'biji_ek':
+        return `<ellipse cx="32" cy="36" rx="18" ry="16" fill="${evo.tier > 0 ? evo.color : '#92400e'}" stroke="#3b1e0a" stroke-width="3"/>
+          <path d="M12 28c4-12 36-12 40 0-8 5-32 5-40 0z" fill="${evo.tier > 0 ? evo.accent : '#d97706'}" stroke="#3b1e0a" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M32 18V9" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="26" cy="38" r="3.5" fill="#fde68a" opacity="0.6"/>`;
+      case 'bom_semangka':
+        return `<ellipse cx="32" cy="34" rx="20" ry="18" fill="${evo.tier > 0 ? evo.color : '#16a34a'}" stroke="#3b1e0a" stroke-width="3"/>
+          <path d="M24 17c-5 10-5 24 0 34M32 16c-2 11-2 25 0 36M40 17c5 10 5 24 0 34" fill="none" stroke="${evo.tier > 0 ? evo.accent : '#14532d'}" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M34 16c4-6 10-6 12-2" fill="none" stroke="#4d7c0f" stroke-width="3.5" stroke-linecap="round"/>
+          <ellipse cx="25" cy="27" rx="5" ry="3" transform="rotate(-24 25 27)" fill="#bbf7d0" opacity="0.7"/>`;
+      case 'granat_nanas':
+        return `<path d="M32 22L22 9l10 5 4-8 2 10 10-5-10 12z" fill="${evo.tier >= 2 ? '#fde047' : '#16a34a'}" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
+          <ellipse cx="32" cy="39" rx="16" ry="17" fill="${evo.tier > 0 ? evo.color : '#f59e0b'}" stroke="#3b1e0a" stroke-width="3"/>
+          <path d="M20 31l24 16M20 47l24-16M32 23v32" stroke="#b45309" stroke-width="2" opacity="0.7"/>
+          <ellipse cx="26" cy="34" rx="4" ry="2.6" transform="rotate(-25 26 34)" fill="#fef08a" opacity="0.75"/>`;
+      case 'meriam_cabai':
+        return `<path d="M12 42c6-20 28-28 40-18 4 8-12 24-30 26-6 0-11-3-10-8z" fill="${evo.tier > 0 ? evo.color : '#dc2626'}" stroke="#3b1e0a" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M49 24c4-6 8-7 10-4" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>
+          <path d="M14 42l-6-4 5 8-3 5 8-3z" fill="${evo.tier > 0 ? evo.accent : '#fde047'}" stroke="#f97316" stroke-width="1.5"/>
+          <ellipse cx="31" cy="29" rx="7" ry="2.5" transform="rotate(-25 31 29)" fill="#fecaca" opacity="0.75"/>`;
+      case 'lontar_durian':
+        return `<path d="M32 9l5 9 10-4-2 10 10 4-8 8 6 9-11 2-2 10-8-7-8 7-2-10-11-2 6-9-8-8 10-4-2-10 10 4z" fill="${evo.tier > 0 ? evo.color : '#84cc16'}" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
+          <circle cx="32" cy="34" r="14" fill="${evo.tier > 0 ? evo.accent : '#a3e635'}" stroke="#3f6212" stroke-width="2"/>
+          <circle cx="27" cy="29" r="3" fill="#fef08a" opacity="0.8"/>`;
+      case 'kendi_madu':
+        return `<ellipse cx="32" cy="37" rx="18" ry="17" fill="${evo.tier > 0 ? evo.color : '#d97706'}" stroke="#3b1e0a" stroke-width="3"/>
+          <path d="M16 30c6 8 10-2 16 5s10-6 16-2c-1-10-8-16-16-16s-15 6-16 13z" fill="#fde047" stroke="#3b1e0a" stroke-width="2.2"/>
+          <rect x="21" y="13" width="22" height="8" rx="4" fill="#fef08a" stroke="#3b1e0a" stroke-width="2.6"/>
+          <circle cx="25" cy="41" r="3.5" fill="#fde68a" opacity="0.6"/>`;
+      case 'petir_surya':
+        return `<circle cx="32" cy="32" r="20" fill="${evo.tier > 0 ? evo.accent : '#fde047'}" opacity="0.3"/>
+          <path d="M22 10c20 8 20 36 0 44" fill="none" stroke="${evo.tier > 0 ? evo.color : '#06b6d4'}" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M22 10c20 8 20 36 0 44" fill="none" stroke="#3b1e0a" stroke-width="2.2" stroke-linecap="round"/>
+          <line x1="22" y1="10" x2="22" y2="54" stroke="#fef08a" stroke-width="2.4"/>
+          <polygon points="14,32 48,27 56,32 48,37" fill="#fde047" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>`;
+      case 'roket_bambu':
+        return `<rect x="14" y="24" width="34" height="16" rx="4" transform="rotate(-16 31 32)" fill="${evo.tier > 0 ? evo.color : '#65a30d'}" stroke="#3b1e0a" stroke-width="2.8"/>
+          <line x1="24" y1="22" x2="28" y2="42" stroke="#fde68a" stroke-width="2.6"/><line x1="36" y1="19" x2="40" y2="39" stroke="#fde68a" stroke-width="2.6"/>
+          <path d="M12 40l-7 4 4-9z" fill="${evo.tier > 0 ? evo.accent : '#f97316'}" stroke="#dc2626" stroke-width="1.5"/>`;
+      case 'apel_es':
+        return `<circle cx="27" cy="36" r="15" fill="${evo.tier > 0 ? evo.color : '#0284c7'}" stroke="#082f49" stroke-width="2.6"/>
+          <circle cx="38" cy="36" r="14" fill="${evo.tier > 0 ? evo.color : '#0ea5e9'}" stroke="#082f49" stroke-width="2.6"/>
+          <path d="M32 23q2-9 9-12" fill="none" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M34 18c6-5 12-4 13 2-5 3-11 2-13-2z" fill="#7dd3fc" stroke="#0c4a6e" stroke-width="1.8"/>
+          <ellipse cx="23" cy="29" rx="4" ry="2.5" transform="rotate(-30 23 29)" fill="#e0f2fe" opacity="0.85"/>`;
+      case 'semangka_emas':
+        return `<ellipse cx="32" cy="34" rx="20" ry="18" fill="${evo.tier >= 2 ? evo.color : '#eab308'}" stroke="#78350f" stroke-width="3"/>
+          <path d="M24 17c-5 10-5 24 0 34M32 16c-2 11-2 25 0 36M40 17c5 10 5 24 0 34" fill="none" stroke="${evo.tier >= 2 ? evo.accent : '#fef08a'}" stroke-width="3" stroke-linecap="round"/>
+          <path d="M32 14l-5-7 5 3 5-3z" fill="#f43f5e" stroke="#78350f" stroke-width="1.8"/>`;
+      case 'naga_kristal':
+        return `<path d="M12 36L24 20l26-4 8 16-12 12-26 2z" fill="${evo.tier > 0 ? evo.color : '#7c3aed'}" stroke="#2e1065" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M34 18l8-9 4 11M46 19l10-6-3 12" fill="#fde047" stroke="#78350f" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="46" cy="29" r="4" fill="#fde047"/><circle cx="47" cy="29" r="1.8" fill="#450a0a"/>
+          <polygon points="10,36 22,28 22,42" fill="#ec4899" stroke="#3b1e0a" stroke-width="2"/>`;
+    }
+  })();
+  const crown = evo.tier >= 3 ? `<polygon points="32,2 35,9 42,10 37,15 38,22 32,18 26,22 27,15 22,10 29,9" fill="#fde047" stroke="#78350f" stroke-width="1.6"/>` : '';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">${aura}${body}${crown}</svg>`;
 }
 
 // ==================== ARMOR / ZIRAH ILLUSTRATIONS ====================
@@ -359,11 +376,33 @@ export function hatSvg(id: HatId, size = 54): string {
 export function wingSvg(id: WingId, size = 54): string {
   const def = WING_CATALOG[id];
   if (id === 'none') return `<div style="font-size:24px;opacity:0.45">🚫</div>`;
+  if (id === 'angel') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <path d="M31 35C18 14 4 12 6 24c1 6 6 8 4 14 3 4 10 4 13 1 3 3 6 1 8-4z" fill="#f8fafc" stroke="#334155" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M33 35c13-21 27-23 25-11-1 6-6 8-4 14-3 4-10 4-13 1-3 3-6 1-8-4z" fill="#f8fafc" stroke="#334155" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M12 24l12 8M15 33l11 3M52 24l-12 8M49 33l-11 3" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'fire') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <path d="M31 37C19 10 6 14 5 26l6 4-3 9 10 1 2 7c6-1 9-4 11-10z" fill="#f97316" stroke="#7c2d12" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M33 37c12-27 25-23 26-11l-6 4 3 9-10 1-2 7c-6-1-9-4-11-10z" fill="#f97316" stroke="#7c2d12" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M27 32L14 21M37 32l13-11" stroke="#fde047" stroke-width="2.8" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'crystal') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <polygon points="31,34 10,12 6,28 16,35 12,46 28,42" fill="#22d3ee" stroke="#083344" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="33,34 54,12 58,28 48,35 52,46 36,42" fill="#67e8f9" stroke="#083344" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="27,34 14,19 17,31" fill="#e0f2fe" opacity="0.8"/>
+      <polygon points="37,34 50,19 47,31" fill="#e0f2fe" opacity="0.8"/>
+    </svg>`;
+  }
   return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-    <path d="M30 34C18 14 4 18 10 38c4 10 14 10 20 2z" fill="${def.color}" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M34 34c12-20 26-16 20 4-4 10-14 10-20 2z" fill="${def.color}" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/>
-    <circle cx="19" cy="28" r="3" fill="#ffffff" opacity="0.75"/>
-    <circle cx="45" cy="28" r="3" fill="#ffffff" opacity="0.75"/>
+    <path d="M31 35C18 8 4 14 9 32c2 6 8 8 11 4-2 8 6 12 11 4z" fill="${def.color}" stroke="#0c4a6e" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M33 35c13-27 27-21 22-3-2 6-8 8-11 4 2 8-6 12-11 4z" fill="${def.color}" stroke="#0c4a6e" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M27 32L14 21M37 32l13-11" stroke="#fff" stroke-width="1.8" opacity="0.85"/>
+    <circle cx="17" cy="24" r="2.6" fill="#fef08a"/><circle cx="47" cy="24" r="2.6" fill="#fef08a"/>
   </svg>`;
 }
 
@@ -427,7 +466,6 @@ export function renderAntHeroSvg(
   const aLv = p.armorLevels[armor.id] ?? 0;
   const topLv = Math.max(wLv, aLv);
   const aura = getAuraInfo(topLv);
-  const wingDef = WING_CATALOG[p.wing] ?? WING_CATALOG.none;
   const petDef = PET_CATALOG[p.pet] ?? PET_CATALOG.none;
   const gradId = `antG_${p.bodyColor.replace('#', '')}_${size}`;
 
@@ -487,8 +525,8 @@ export function renderAntHeroSvg(
       <circle cx="20" cy="23" r="12" fill="${petDef.color}" stroke="#3b1e0a" stroke-width="2.4"/>
       <circle cx="23" cy="20" r="3" fill="#fff"/><circle cx="24" cy="20" r="1.5" fill="#0f172a"/>
     </g>` : ''}
-    <!-- Wings -->
-    ${p.wing !== 'none' ? `<path d="M74 114C42 82 22 96 38 128c8 12 24 8 36-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.92"/><path d="M106 114c28-32 48-18 32 14-7 12-22 8-32-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.92"/>` : ''}
+    <!-- Articulated Multi-Layer Wings -->
+    ${p.wing !== 'none' ? `<g transform="translate(52,82) scale(1.22)">${wingSvg(p.wing, 64)}</g>` : ''}
     <!-- Cute Pointed Striped Abdomen peeking up behind hip -->
     <path d="M84 134C64 148 48 134 50 118c10 2 22 6 34 16z" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.8" stroke-linejoin="round"/>
     <path d="M62 123q-2 10 4 17M71 127q-2 9 4 15" fill="none" stroke="rgba(59,30,10,0.35)" stroke-width="2"/>
@@ -502,11 +540,8 @@ export function renderAntHeroSvg(
     <ellipse cx="70" cy="110" rx="8.5" ry="6" transform="rotate(-16 70 110)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.4"/>
     <ellipse cx="108" cy="110" rx="8.5" ry="6" transform="rotate(16 108 110)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.4"/>
     <rect x="70" y="126" width="38" height="7" rx="2.5" fill="${armor.trim}" stroke="#3b1e0a" stroke-width="2"/>
-    <!-- Weapon peek on right side -->
-    <g transform="translate(110,108) rotate(-12)">
-      <rect x="4" y="10" width="34" height="12" rx="5" fill="${weapon.color}" stroke="#3b1e0a" stroke-width="2.5"/>
-      <rect x="30" y="8" width="10" height="16" rx="3.5" fill="${weapon.accent}" stroke="#3b1e0a" stroke-width="2.2"/>
-    </g>
+    <!-- Weapon peek on right side (evolves at +6/+9/+12!) -->
+    <g transform="translate(106,96) rotate(-14)">${weaponSvg(weapon.id, 48, wLv)}</g>
     <!-- Cute Chubby Bent Arms & Fists posed forward! -->
     <path d="M77 116Q92 128 100 124" fill="none" stroke="#3b1e0a" stroke-width="11" stroke-linecap="round"/>
     <path d="M77 116Q92 128 100 124" fill="none" stroke="${p.bodyColor}" stroke-width="6.5" stroke-linecap="round"/>

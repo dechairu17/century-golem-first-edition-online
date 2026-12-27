@@ -216,9 +216,15 @@ export function getAttackMode(id: AttackModeId | undefined): AttackModeDef {
 }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
-  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', hotkey: 'F', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
-  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', hotkey: 'H', energyCost: 55, icon: '🍯', color: '#10b981' },
+  teleport: { id: 'teleport', name: 'Pesawat Kertas', shortLabel: 'Fly', hotkey: 'Z', energyCost: 50, icon: '✈️', color: '#0ea5e9' },
+  heal: { id: 'heal', name: 'Madu Pulih', shortLabel: 'HP+', hotkey: 'X', energyCost: 55, icon: '🍯', color: '#10b981' },
+  nuke: { id: 'nuke', name: 'Bom Nuklir', shortLabel: 'Nuklir', hotkey: 'V', energyCost: 115, icon: '☢️', color: '#dc2626' },
+  heal_team: { id: 'heal_team', name: 'Madu Tim', shortLabel: 'Tim+', hotkey: 'V', energyCost: 85, icon: '💚', color: '#22c55e' },
+  shield: { id: 'shield', name: 'Perisai Daun', shortLabel: 'Tameng', hotkey: 'V', energyCost: 45, icon: '🛡️', color: '#6366f1' },
+  focus: { id: 'focus', name: 'Bidikan Angin', shortLabel: 'Fokus', hotkey: 'V', energyCost: 35, icon: '🎯', color: '#f59e0b' },
 };
+
+export const ALL_ITEM_IDS: ItemId[] = ['teleport', 'heal', 'nuke', 'heal_team', 'shield', 'focus'];
 
 export interface MapMeta {
   id: MapId;

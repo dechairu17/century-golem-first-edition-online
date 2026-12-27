@@ -12,7 +12,11 @@ export type WeaponItemId =
   | 'meriam_cabai'
   | 'lontar_durian'
   | 'kendi_madu'
-  | 'petir_surya';
+  | 'petir_surya'
+  | 'roket_bambu'
+  | 'apel_es'
+  | 'semangka_emas'
+  | 'naga_kristal';
 
 export type ArmorId =
   | 'tunik_daun'
@@ -59,7 +63,23 @@ export type AttackModeId =
   | 'triple'
   | 'spread3';
 
-export type ItemId = 'teleport' | 'heal';
+export type ItemId = 'teleport' | 'heal' | 'nuke' | 'heal_team' | 'shield' | 'focus';
+
+export type GachaRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
+
+export interface GachaCard {
+  index: number;
+  rarity: GachaRarity;
+  kind: 'mat' | 'gold' | 'gem' | 'weapon' | 'wing';
+  label: string;
+  matId?: MaterialId;
+  weaponId?: WeaponItemId;
+  wingId?: WingId;
+  amount: number;
+  pickedById?: string;
+  pickedByName?: string;
+  revealed?: boolean;
+}
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
@@ -132,6 +152,8 @@ export interface PlayerProfile {
   lastCheckinDate: string;
   checkinStreak: number;
   claimedQuests: string[];
+  // 3 chosen battle loadout items
+  loadoutItems: ItemId[];
   // Legacy compat fields (optional when migrating old save)
   stones?: number;
   forgeLevel?: number;
@@ -252,6 +274,10 @@ export interface AntState {
   dropping?: boolean;
   usedItems: ItemId[];
   teleportActive: boolean;
+  nukeActive?: boolean;
+  shieldActive?: boolean;
+  noWindShot?: boolean;
+  damageDealt?: number;
   hurtTimer: number;
   expr: AntExpression;
   exprTimer: number;
@@ -273,6 +299,8 @@ export interface ShotCommand {
   attackMode: AttackModeId;
   attackCombo?: AttackModeId[];
   isTeleport: boolean;
+  isNuke?: boolean;
+  noWind?: boolean;
   isPow: boolean;
   forgeLevel: number;
   atkBonus?: number;

@@ -1,5 +1,6 @@
-import type { AntState, BossKind, WeaponId, WeaponItemId } from '../game/types';
+import type { AntState, BossKind, WeaponId, WeaponItemId, WingId } from '../game/types';
 import { WEAPONS } from '../game/physics';
+import { FRUIT_WEAPON_IDS, getWeaponEvolution } from '../game/catalog';
 
 export interface RenderProjectileLike {
   x: number;
@@ -10,6 +11,7 @@ export interface RenderProjectileLike {
   weaponItem?: WeaponItemId;
   bossKind?: BossKind;
   isTeleport: boolean;
+  isNuke?: boolean;
   isSub: boolean;
   isPow: boolean;
   isPetOrb: boolean;
@@ -36,6 +38,7 @@ export function bossEmoji(kind: BossKind | undefined): string {
 
 export function getTrailRgba(p: RenderProjectileLike, alpha: number): string {
   if (p.isTeleport) return `rgba(125,211,252,${alpha * 0.78})`;
+  if (p.isNuke) return `rgba(239,68,68,${alpha * 0.94})`;
   if (p.isPetOrb) return `rgba(56,189,248,${alpha * 0.8})`;
   if (p.isPow) return `rgba(253,224,71,${alpha * 0.92})`;
   if (p.bossKind === 'butterfly') return `rgba(244,114,182,${alpha * 0.88})`;
@@ -43,6 +46,10 @@ export function getTrailRgba(p: RenderProjectileLike, alpha: number): string {
   if (p.bossKind === 'demon') return `rgba(249,115,22,${alpha * 0.88})`;
   switch (p.weaponItem) {
     case 'bom_semangka': return `rgba(251,113,133,${alpha * 0.78})`;
+    case 'semangka_emas': return `rgba(250,204,21,${alpha * 0.9})`;
+    case 'apel_es': return `rgba(125,211,252,${alpha * 0.88})`;
+    case 'roket_bambu': return `rgba(249,115,22,${alpha * 0.82})`;
+    case 'naga_kristal': return `rgba(192,132,252,${alpha * 0.92})`;
     case 'granat_nanas': return `rgba(250,204,21,${alpha * 0.82})`;
     case 'meriam_cabai': return `rgba(249,115,22,${alpha * 0.9})`;
     case 'lontar_durian': return `rgba(163,230,53,${alpha * 0.82})`;
@@ -54,6 +61,9 @@ export function getTrailRgba(p: RenderProjectileLike, alpha: number): string {
 }
 
 export function getBurstTheme(p: RenderProjectileLike): BurstTheme {
+  if (p.isNuke) {
+    return { colors: ['#fef08a', '#f97316', '#dc2626', '#450a0a'], ringColor: '#fde047', count: 64, gravity: 150, sizeMin: 5.5, sizeMax: 12, shape: 'spark' };
+  }
   if (p.isPetOrb) {
     return { colors: ['#38bdf8', '#e0f2fe', '#fde047'], ringColor: '#38bdf8', count: 16, gravity: 220, sizeMin: 3, sizeMax: 5.5, shape: 'spark' };
   }
@@ -69,6 +79,14 @@ export function getBurstTheme(p: RenderProjectileLike): BurstTheme {
   switch (p.weaponItem) {
     case 'bom_semangka':
       return { colors: ['#f43f5e', '#16a34a', '#1e293b', '#fda4af'], ringColor: '#fb7185', count: p.isPow ? 44 : 28, gravity: 320, sizeMin: 3.5, sizeMax: 7.5, shape: 'seed' };
+    case 'semangka_emas':
+      return { colors: ['#fde047', '#f43f5e', '#f59e0b', '#fef9c3'], ringColor: '#fde047', count: p.isPow ? 50 : 34, gravity: 280, sizeMin: 4, sizeMax: 8, shape: 'seed' };
+    case 'apel_es':
+      return { colors: ['#38bdf8', '#e0f2fe', '#0284c7', '#ffffff'], ringColor: '#7dd3fc', count: p.isPow ? 44 : 28, gravity: 180, sizeMin: 3.5, sizeMax: 7.5, shape: 'spark' };
+    case 'roket_bambu':
+      return { colors: ['#f97316', '#84cc16', '#fde047', '#dc2626'], ringColor: '#f97316', count: p.isPow ? 40 : 26, gravity: 240, sizeMin: 3.5, sizeMax: 7, shape: 'spark' };
+    case 'naga_kristal':
+      return { colors: ['#a855f7', '#fde047', '#ec4899', '#38bdf8'], ringColor: '#c084fc', count: p.isPow ? 54 : 36, gravity: 120, sizeMin: 4, sizeMax: 9, shape: 'spark' };
     case 'granat_nanas':
       return { colors: ['#f59e0b', '#fde047', '#22c55e', '#fef08a'], ringColor: '#facc15', count: p.isPow ? 40 : 26, gravity: 290, sizeMin: 3.5, sizeMax: 7, shape: 'spark' };
     case 'meriam_cabai':
@@ -163,6 +181,15 @@ export function drawCustomProjectile(ctx: CanvasRenderingContext2D, p: RenderPro
     ctx.beginPath();
     ctx.moveTo(16, 0); ctx.lineTo(-10, -8.5); ctx.lineTo(-5, 0); ctx.lineTo(-10, 8.5);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (p.isNuke) {
+    ctx.rotate(rot);
+    ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 16;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(-22, -7); ctx.lineTo(-6, -5); ctx.lineTo(-6, 5); ctx.lineTo(-22, 7); ctx.lineTo(-15, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1f2937'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.roundRect(-8, -9, 24, 18, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(6, -8, 6, 16);
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-1, 0, 3.5, 0, Math.PI * 2); ctx.fill();
   } else if (p.isPetOrb) {
     const pulse = 1 + Math.sin(nowSec * 18) * 0.16;
     ctx.scale(pulse, pulse);
@@ -262,6 +289,43 @@ export function drawCustomProjectile(ctx: CanvasRenderingContext2D, p: RenderPro
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(4, 0, 3, 0, Math.PI * 2); ctx.fill();
         break;
       }
+      case 'semangka_emas': {
+        ctx.rotate(spin * 0.85);
+        ctx.shadowColor = '#fde047'; ctx.shadowBlur = 10;
+        ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 11.5, 9.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.moveTo(-6, -5); ctx.lineTo(6, -5); ctx.moveTo(-6, 5); ctx.lineTo(6, 5); ctx.stroke();
+        break;
+      }
+      case 'apel_es': {
+        ctx.rotate(spin * 0.75);
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 10;
+        ctx.fillStyle = '#0ea5e9'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(-2.5, 1, 7.2, 0, Math.PI * 2); ctx.arc(3.5, 1, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.ellipse(-4, -2, 2.8, 1.5, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(3, -12); ctx.stroke();
+        break;
+      }
+      case 'roket_bambu': {
+        ctx.rotate(rot);
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(-16, -4); ctx.lineTo(-6, -3); ctx.lineTo(-6, 3); ctx.lineTo(-16, 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#65a30d'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-8, -5.5, 20, 11, 3); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-1, -5.5); ctx.lineTo(-1, 5.5); ctx.moveTo(6, -5.5); ctx.lineTo(6, 5.5); ctx.stroke();
+        break;
+      }
+      case 'naga_kristal': {
+        ctx.rotate(rot);
+        ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath(); ctx.moveTo(-20, -6); ctx.lineTo(-6, -4); ctx.lineTo(-6, 4); ctx.lineTo(-20, 6); ctx.lineTo(-14, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7c3aed'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.3;
+        ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(14, 0); ctx.lineTo(-8, 8); ctx.lineTo(-3, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        break;
+      }
       case 'biji_ek': {
         ctx.rotate(rot + 0.3);
         ctx.fillStyle = '#b45309'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
@@ -280,6 +344,138 @@ export function drawCustomProjectile(ctx: CanvasRenderingContext2D, p: RenderPro
         break;
       }
     }
+  }
+  ctx.restore();
+}
+
+/** Graceful animated multi-layered wings (no more stubby ovals!) */
+export function drawAnimatedWings(ctx: CanvasRenderingContext2D, wingId: WingId, nowSec: number, seatIndex = 0) {
+  if (wingId === 'none') return;
+  const flap = Math.sin(nowSec * 6.8 + seatIndex) * 0.32;
+  ctx.save();
+  ctx.translate(-7, -23);
+  ctx.rotate(-0.32 + flap);
+
+  if (wingId === 'angel') {
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-18, -28, -38, -22, -34, -6);
+    ctx.lineTo(-24, -4);
+    ctx.lineTo(-28, 6);
+    ctx.lineTo(-16, 4);
+    ctx.lineTo(-14, 12);
+    ctx.quadraticCurveTo(-4, 10, 0, 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(-22, -12); ctx.moveTo(-4, 2); ctx.lineTo(-18, 2); ctx.stroke();
+  } else if (wingId === 'fire') {
+    ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-20, -28); ctx.lineTo(-34, -12); ctx.lineTo(-26, -4);
+    ctx.lineTo(-31, 8); ctx.lineTo(-18, 6); ctx.lineTo(-12, 14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(-22, -15); ctx.stroke();
+  } else if (wingId === 'crystal') {
+    ctx.fillStyle = 'rgba(34,211,238,0.88)'; ctx.strokeStyle = '#083344'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-24, -26); ctx.lineTo(-36, -6); ctx.lineTo(-24, 3); ctx.lineTo(-28, 14); ctx.lineTo(-10, 10);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(224,242,254,0.8)';
+    ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(-21, -18); ctx.lineTo(-17, -4); ctx.closePath(); ctx.fill();
+  } else {
+    // Fairy butterfly double-layered iridescent wings!
+    ctx.fillStyle = 'rgba(125,211,252,0.88)'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-18, -30, -38, -16, -24, 2);
+    ctx.bezierCurveTo(-30, 14, -12, 20, -2, 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(-18, -11, 2.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Draw either the actual FRUIT ready to throw OR the evolved cannon (+6 / +9 / +12)! */
+export function drawHeldWeapon(
+  ctx: CanvasRenderingContext2D,
+  weaponItem: WeaponItemId,
+  forgeLevel: number,
+  angleDeg: number,
+  powActive: boolean,
+) {
+  const evo = getWeaponEvolution(weaponItem, forgeLevel);
+  ctx.save();
+  ctx.translate(6, -20);
+  ctx.rotate(-(angleDeg * Math.PI) / 180);
+
+  if (evo.tier > 0 || powActive) {
+    ctx.shadowColor = powActive ? '#ec4899' : evo.glow;
+    ctx.shadowBlur = powActive ? 14 : evo.tier * 4 + 3;
+  }
+
+  if (FRUIT_WEAPON_IDS.has(weaponItem)) {
+    // Hand cradling actual fruit ready to hurl!
+    ctx.save();
+    ctx.translate(15, 0);
+    switch (weaponItem) {
+      case 'bom_semangka':
+      case 'semangka_emas':
+        ctx.fillStyle = weaponItem === 'semangka_emas' ? (evo.tier >= 2 ? evo.color : '#eab308') : evo.tier > 0 ? evo.color : '#16a34a';
+        ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 9.5, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = weaponItem === 'semangka_emas' ? '#fef08a' : '#4ade80'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke();
+        break;
+      case 'granat_nanas':
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(11, -1); ctx.lineTo(4, 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#f59e0b'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(-1, 0, 7.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        break;
+      case 'meriam_cabai':
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#dc2626'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-7, -4); ctx.quadraticCurveTo(5, -5, 12, 0); ctx.quadraticCurveTo(5, 6, -7, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+        break;
+      case 'lontar_durian':
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#84cc16'; ctx.strokeStyle = '#365314'; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        break;
+      case 'apel_es':
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#0ea5e9'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(-2, -2.5, 2.2, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'kendi_madu':
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#f59e0b'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, 8, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        break;
+      default: // biji_ek
+        ctx.fillStyle = evo.tier > 0 ? evo.color : '#b45309'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(1, 0, 8, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        break;
+    }
+    ctx.restore();
+    // Little arm extending forward
+    ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(10, 1); ctx.stroke();
+  } else {
+    // Non-fruit cannon / bow / dragon barrel evolving at +6 / +9 / +12!
+    ctx.fillStyle = evo.color;
+    ctx.strokeStyle = powActive ? '#fde047' : evo.tier >= 2 ? '#fde047' : '#3b1e0a';
+    ctx.lineWidth = evo.tier >= 2 || powActive ? 2.6 : 2.2;
+    ctx.beginPath(); ctx.roundRect(0, -5.5, 28 + evo.tier * 2, 11, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = powActive ? '#ec4899' : evo.accent;
+    ctx.fillRect(21 + evo.tier * 2, -6.5, 7.5, 13);
+    if (evo.tier >= 2) {
+      // Ornamental evolved fins on +9 / +12 barrels!
+      ctx.fillStyle = evo.accent;
+      ctx.beginPath(); ctx.moveTo(10, -5.5); ctx.lineTo(4, -12); ctx.lineTo(16, -5.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(10, 5.5); ctx.lineTo(4, 12); ctx.lineTo(16, 5.5); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(28 + evo.tier * 2, 0, 2, 4.2, 0, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }

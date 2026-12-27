@@ -2242,15 +2242,15 @@
   --pow-pct: 0%;
   appearance: none;
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 62px;
+  height: 62px;
   border-radius: 999px;
   padding: 5px;
   background: conic-gradient(#fde047 0%, #f97316 var(--pow-pct), #2a180d var(--pow-pct), #140b06 100%);
   border: 2.5px solid #c9922c;
   color: #fde68a;
   font-family: 'Baloo 2', sans-serif;
-  font-size: 11px;
+  font-size: 9.2px;
   font-weight: 800;
   line-height: 1.05;
   display: flex;
@@ -2304,6 +2304,108 @@
   opacity: 0.65;
   cursor: default;
 }
+
+/* Loadout Picker (6 selectable battle items, pick 3) */
+.as-loadout-box {
+  background: rgba(255, 251, 235, 0.9);
+  border: 2px solid #b45309;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.as-loadout-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.as-loadout-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 2px solid #92400e;
+  color: #3b1e0a;
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.as-loadout-chip small { color: #b45309; font-size: 9.5px; }
+.as-loadout-chip.active {
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  border-color: #3b1e0a;
+  box-shadow: 0 2px 0 #3b1e0a;
+}
+
+/* Visual Reward Loot Icon Grid on Victory/Loss Modal */
+.as-reward-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.as-reward-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 72px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 2px solid #b45309;
+  font-size: 10px;
+  font-weight: 800;
+  color: #3b1e0a;
+}
+
+/* 8-Card Expedition Gacha Flip Overlay */
+.as-gacha-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.as-gacha-card {
+  appearance: none;
+  min-height: 92px;
+  border-radius: 12px;
+  padding: 8px 6px;
+  border: 2.5px solid #c9922c;
+  background: linear-gradient(180deg, #4d2c14 0%, #241206 100%);
+  color: #fde68a;
+  font-family: 'Nunito', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s ease;
+}
+.as-gacha-card:hover:not(:disabled) { transform: translateY(-2px); border-color: #fde047; }
+.as-gacha-card:disabled { cursor: default; }
+.as-gacha-card.revealed { background: #fffbeb; color: #3b1e0a; }
+.as-gacha-card.dim { opacity: 0.58; }
+.as-gacha-card.rarity-uncommon.revealed { border-color: #22c55e; background: #f0fdf4; }
+.as-gacha-card.rarity-rare.revealed { border-color: #0ea5e9; background: #f0f9ff; }
+.as-gacha-card.rarity-epic.revealed { border-color: #a855f7; background: #faf5ff; box-shadow: 0 0 12px rgba(168, 85, 247, 0.65); }
+.as-gacha-card.rarity-mythic.revealed { border-color: #fde047; background: linear-gradient(135deg, #fef08a, #fbcfe8); box-shadow: 0 0 16px rgba(253, 224, 71, 0.9); }
+.as-rarity-tag { font-size: 8.5px; padding: 1px 5px; border-radius: 999px; color: #fff; text-transform: uppercase; }
+.as-rarity-tag.common { background: #78716c; }
+.as-rarity-tag.uncommon { background: #16a34a; }
+.as-rarity-tag.rare { background: #0284c7; }
+.as-rarity-tag.epic { background: #9333ea; }
+.as-rarity-tag.mythic { background: #db2777; }
 
 @media (max-width: 960px) {
   .as-b-bar { grid-template-columns: 1fr; gap: 6px; }

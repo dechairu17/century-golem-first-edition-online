@@ -5,6 +5,8 @@ import type {
   CurrencyKind,
   EarStyleId,
   EyeStyleId,
+  GachaCard,
+  GachaRarity,
   GlassesId,
   HatId,
   MapId,
@@ -223,7 +225,96 @@ export const WEAPON_CATALOG: Record<WeaponItemId, WeaponCatalogItem> = {
     accent: '#fde047',
     desc: 'Senjata legendaris bertenaga cahaya matahari!',
   },
+  roket_bambu: {
+    id: 'roket_bambu',
+    name: 'Meriam Bambu',
+    archetype: 'cluster',
+    stars: 2,
+    atk: 42,
+    def: 4,
+    hp: 95,
+    luck: 6,
+    currency: 'gold',
+    price: 360,
+    color: '#65a30d',
+    accent: '#f97316',
+    desc: 'Petasan bambu klasik yang pecah jadi 3 percikan api!',
+  },
+  apel_es: {
+    id: 'apel_es',
+    name: 'Apel Kristal Es',
+    archetype: 'bazooka',
+    stars: 3,
+    atk: 68,
+    def: 12,
+    hp: 155,
+    luck: 10,
+    currency: 'gold',
+    price: 820,
+    color: '#0284c7',
+    accent: '#e0f2fe',
+    desc: 'Lemparan buah apel es beku yang menusuk pertahanan lawan!',
+  },
+  semangka_emas: {
+    id: 'semangka_emas',
+    name: 'Semangka Emas',
+    archetype: 'mortar',
+    stars: 4,
+    atk: 96,
+    def: 14,
+    hp: 230,
+    luck: 16,
+    currency: 'gem',
+    price: 215,
+    color: '#eab308',
+    accent: '#f43f5e',
+    desc: 'Buah semangka sultan berlapis emas berdaya ledak dahsyat!',
+  },
+  naga_kristal: {
+    id: 'naga_kristal',
+    name: 'Meriam Naga Kristal',
+    archetype: 'mortar',
+    stars: 5,
+    atk: 126,
+    def: 24,
+    hp: 310,
+    luck: 22,
+    currency: 'gem',
+    price: 360,
+    color: '#7c3aed',
+    accent: '#fde047',
+    desc: 'Senjata puncak berkepala naga ametis penuh kilau bintang!',
+  },
 };
+
+export const FRUIT_WEAPON_IDS = new Set<WeaponItemId>([
+  'biji_ek',
+  'bom_semangka',
+  'granat_nanas',
+  'meriam_cabai',
+  'lontar_durian',
+  'kendi_madu',
+  'apel_es',
+  'semangka_emas',
+]);
+
+/** Visual weapon tier evolution at +6, +9, and +12! */
+export function getWeaponEvolution(
+  weaponId: WeaponItemId,
+  level: number,
+): { tier: 0 | 1 | 2 | 3; color: string; accent: string; glow: string; badge: string } {
+  const base = WEAPON_CATALOG[weaponId] ?? WEAPON_CATALOG.ketapel_kayu;
+  if (level >= 12) {
+    return { tier: 3, color: '#fef08a', accent: '#ec4899', glow: '#fde047', badge: '✦ Mitos +12' };
+  }
+  if (level >= 9) {
+    return { tier: 2, color: '#a855f7', accent: '#fde047', glow: '#c084fc', badge: '◆ Epik +9' };
+  }
+  if (level >= 6) {
+    return { tier: 1, color: '#0ea5e9', accent: '#e0f2fe', glow: '#38bdf8', badge: '★ Safir +6' };
+  }
+  return { tier: 0, color: base.color, accent: base.accent, glow: 'transparent', badge: '' };
+}
 
 export const ARMOR_CATALOG: Record<ArmorId, ArmorCatalogItem> = {
   tunik_daun: {
@@ -541,15 +632,75 @@ export const QUESTS: QuestDef[] = [
 ];
 
 export const BODY_COLORS: Array<{ hex: string; label: string }> = [
-  { hex: '#ec4899', label: 'Pink' },
-  { hex: '#f472b6', label: 'Sakura' },
-  { hex: '#ef4444', label: 'Merah' },
+  // Matching classic warm/earthy/vivid grid + beloved Pink/Sakura!
+  { hex: '#d6c1a3', label: 'Krem' },
+  { hex: '#f6a080', label: 'Peach' },
+  { hex: '#e67a2e', label: 'Oranye Bata' },
+  { hex: '#f7c966', label: 'Kuning Madu' },
   { hex: '#f97316', label: 'Oranye' },
-  { hex: '#eab308', label: 'Emas' },
+  { hex: '#b57e46', label: 'Karamel' },
+  { hex: '#694735', label: 'Cokelat' },
+  { hex: '#b33b24', label: 'Merah Bata' },
   { hex: '#22c55e', label: 'Hijau' },
   { hex: '#0ea5e9', label: 'Biru' },
-  { hex: '#8b5cf6', label: 'Ungu' },
+  { hex: '#3b5ba5', label: 'Biru Tua' },
+  { hex: '#737373', label: 'Abu' },
+  { hex: '#5ab4e5', label: 'Langit' },
+  { hex: '#ec4899', label: 'Pink' },
+  { hex: '#f472b6', label: 'Sakura' },
 ];
+
+/** Rare Expedition post-victory 8-card gacha roller with scarce rare/epic/mythic drop rates! */
+export function rollExpeditionGachaDeck(): GachaCard[] {
+  const cards: GachaCard[] = [];
+  for (let i = 0; i < 8; i++) {
+    const r = Math.random();
+    let rarity: GachaRarity = 'common';
+    if (r < 0.012) rarity = 'mythic';
+    else if (r < 0.055) rarity = 'epic';
+    else if (r < 0.18) rarity = 'rare';
+    else if (r < 0.43) rarity = 'uncommon';
+
+    if (rarity === 'mythic') {
+      if (Math.random() < 0.5) {
+        cards.push({ index: i, rarity, kind: 'weapon', weaponId: 'semangka_emas', amount: 1, label: 'Semangka Emas' });
+      } else {
+        cards.push({ index: i, rarity, kind: 'wing', wingId: 'fire', amount: 1, label: 'Sayap Bara' });
+      }
+    } else if (rarity === 'epic') {
+      if (Math.random() < 0.5) {
+        cards.push({ index: i, rarity, kind: 'mat', matId: 'stone_5', amount: 1, label: 'Batu Tempa Lv.5' });
+      } else {
+        cards.push({ index: i, rarity, kind: 'mat', matId: 'protect', amount: 1, label: 'Segel Pelindung' });
+      }
+    } else if (rarity === 'rare') {
+      const pool: Array<() => GachaCard> = [
+        () => ({ index: i, rarity, kind: 'mat', matId: 'stone_4', amount: 1, label: 'Batu Tempa Lv.4' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'gem_ungu', amount: 1, label: 'Permata Bintang' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'luck_25', amount: 1, label: 'Jimat Hoki +25%' }),
+        () => ({ index: i, rarity, kind: 'gem', amount: 45, label: '45 Bintang Madu' }),
+      ];
+      cards.push(pool[Math.floor(Math.random() * pool.length)]());
+    } else if (rarity === 'uncommon') {
+      const pool: Array<() => GachaCard> = [
+        () => ({ index: i, rarity, kind: 'mat', matId: 'stone_3', amount: 1, label: 'Batu Tempa Lv.3' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'gem_merah', amount: 1, label: 'Permata Bara' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'gem_biru', amount: 1, label: 'Permata Angin' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'luck_15', amount: 1, label: 'Jimat Hoki +15%' }),
+      ];
+      cards.push(pool[Math.floor(Math.random() * pool.length)]());
+    } else {
+      const pool: Array<() => GachaCard> = [
+        () => ({ index: i, rarity, kind: 'mat', matId: 'stone_1', amount: 2, label: 'Batu Lv.1 ×2' }),
+        () => ({ index: i, rarity, kind: 'mat', matId: 'stone_2', amount: 1, label: 'Batu Tempa Lv.2' }),
+        () => ({ index: i, rarity, kind: 'gold', amount: 95, label: '95 Koin Emas' }),
+        () => ({ index: i, rarity, kind: 'gold', amount: 135, label: '135 Koin Emas' }),
+      ];
+      cards.push(pool[Math.floor(Math.random() * pool.length)]());
+    }
+  }
+  return cards;
+}
 
 export function calcSocketBonus(sockets: MaterialId[] | undefined): { atk: number; def: number; hp: number } {
   let atk = 0;

@@ -2,6 +2,44 @@ export type MapId = 'meadow' | 'canyon' | 'mushroom';
 
 export type WeaponId = 'bazooka' | 'mortar' | 'cluster';
 
+export type WeaponItemId =
+  | 'ketapel_kayu'
+  | 'biji_ek'
+  | 'bom_semangka'
+  | 'granat_nanas'
+  | 'meriam_cabai'
+  | 'lontar_durian'
+  | 'kendi_madu'
+  | 'petir_surya';
+
+export type ArmorId =
+  | 'tunik_daun'
+  | 'rompi_kulit'
+  | 'zirah_kumbang'
+  | 'jubah_madu'
+  | 'baju_api'
+  | 'zirah_surya';
+
+export type HatId = 'explorer' | 'bandana' | 'wizard' | 'crown' | 'samurai';
+export type WingId = 'none' | 'fairy' | 'angel' | 'fire' | 'crystal';
+export type PetId = 'none' | 'ladybug' | 'bee' | 'firefly' | 'dragonfly';
+
+export type MaterialId =
+  | 'stone_1'
+  | 'stone_2'
+  | 'stone_3'
+  | 'stone_4'
+  | 'stone_5'
+  | 'gem_merah'
+  | 'gem_biru'
+  | 'gem_hijau'
+  | 'gem_ungu'
+  | 'luck_15'
+  | 'luck_25'
+  | 'protect';
+
+export type CurrencyKind = 'gold' | 'gem';
+
 export type AttackModeId =
   | 'normal'
   | 'pow10'
@@ -17,24 +55,65 @@ export type ItemId = 'teleport' | 'heal';
 
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
-export type HatId = 'explorer' | 'crown' | 'wizard' | 'bandana';
-export type WingId = 'none' | 'fairy' | 'angel' | 'fire';
-export type PetId = 'none' | 'ladybug' | 'bee' | 'firefly';
-
 export type AntExpression = 'idle' | 'aim' | 'happy' | 'hurt' | 'ko';
+
+export type HubScreen =
+  | 'island'
+  | 'arena'
+  | 'expedition'
+  | 'shop'
+  | 'forge'
+  | 'bag'
+  | 'rank'
+  | 'quests'
+  | 'guild'
+  | 'game';
+
+export interface SocketBonus {
+  atk: number;
+  def: number;
+  hp: number;
+}
 
 export interface PlayerProfile {
   level: number;
   xp: number;
-  coins: number;
-  stones: number; // Batu Tempa
-  forgeLevel: number; // 0..12
+  coins: number; // Koin Emas (Gold)
+  gems: number; // Bintang Madu (Currency B)
   wins: number;
   bossWins: number;
+  matchesPlayed: number;
+  forgesDone: number;
+  bodyColor: string;
+  // Equipped gear
+  equippedWeapon: WeaponItemId;
+  equippedArmor: ArmorId;
   hat: HatId;
   wing: WingId;
   pet: PetId;
-  bodyColor: string;
+  // Owned items
+  ownedWeapons: WeaponItemId[];
+  ownedArmors: ArmorId[];
+  ownedHats: HatId[];
+  ownedWings: WingId[];
+  ownedPets: PetId[];
+  // Per-item upgrade levels (+0..+12)
+  weaponLevels: Partial<Record<WeaponItemId, number>>;
+  armorLevels: Partial<Record<ArmorId, number>>;
+  // Socketed stat bonuses from Memadu / Fuse
+  weaponSockets: Partial<Record<WeaponItemId, MaterialId[]>>;
+  armorSockets: Partial<Record<ArmorId, MaterialId[]>>;
+  // Upgrade materials & charms bag
+  materials: Partial<Record<MaterialId, number>>;
+  // Expedition stage cleared (0..5)
+  expeditionCleared: number;
+  // Daily attendance & quests
+  lastCheckinDate: string;
+  checkinStreak: number;
+  claimedQuests: string[];
+  // Legacy compat fields (optional when migrating old save)
+  stones?: number;
+  forgeLevel?: number;
 }
 
 export interface WeaponDef {
@@ -55,9 +134,9 @@ export interface AttackModeDef {
   shortLabel: string;
   energyCost: number;
   damageMul: number;
-  shots: number; // sequential shots fired
-  simultaneous: number; // projectiles fired simultaneously per shot
-  spreadDeg: number; // angular spacing for simultaneous projectiles
+  shots: number;
+  simultaneous: number;
+  spreadDeg: number;
   icon: string;
   accent: string;
   desc: string;
@@ -82,10 +161,15 @@ export interface AntConfig {
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
+  weaponItem?: WeaponItemId;
+  armorItem?: ArmorId;
   hat?: HatId;
   wing?: WingId;
   pet?: PetId;
   forgeLevel?: number;
+  armorLevel?: number;
+  atkBonus?: number;
+  defBonus?: number;
   maxHp?: number;
 }
 
@@ -99,10 +183,15 @@ export interface AntState {
   botDifficulty: BotDifficulty;
   color: string;
   hatColor: string;
+  weaponItem: WeaponItemId;
+  armorItem: ArmorId;
   hat: HatId;
   wing: WingId;
   pet: PetId;
   forgeLevel: number;
+  armorLevel: number;
+  atkBonus: number;
+  defBonus: number;
   x: number;
   y: number;
   vx: number;
@@ -110,13 +199,13 @@ export interface AntState {
   walking: boolean;
   walkPhase: number;
   facing: 1 | -1;
-  angle: number; // 5..85 degrees above horizontal
+  angle: number;
   hp: number;
   maxHp: number;
   alive: boolean;
-  energy: number; // 0..240 shared by walking, attack modes, and utility items
+  energy: number;
   maxEnergy: number;
-  rage: number; // 0..100 for POW Super Skill!
+  rage: number;
   powActive: boolean;
   weapon: WeaponId;
   attackMode: AttackModeId;
@@ -126,7 +215,7 @@ export interface AntState {
   hurtTimer: number;
   expr: AntExpression;
   exprTimer: number;
-  squash: number; // 0..1 recoil/landing bounce
+  squash: number;
   healCharges: number;
   connected: boolean;
 }
@@ -137,12 +226,13 @@ export interface ShotCommand {
   y: number;
   facing: 1 | -1;
   angle: number;
-  power: number; // 12..100
+  power: number;
   weapon: WeaponId;
   attackMode: AttackModeId;
   isTeleport: boolean;
   isPow: boolean;
   forgeLevel: number;
+  atkBonus?: number;
   petBonus: boolean;
 }
 
@@ -162,9 +252,11 @@ export interface MatchResult {
   winnerNames: string[];
   turns: number;
   rewardCoins?: number;
-  rewardStones?: number;
+  rewardGems?: number;
+  rewardStones?: MaterialId[];
   rewardXp?: number;
   isBossBattle?: boolean;
+  stageNum?: number;
 }
 
 export type ArenaNetMessage =

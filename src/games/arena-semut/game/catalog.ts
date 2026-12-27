@@ -1,0 +1,554 @@
+import type {
+  ArmorId,
+  CurrencyKind,
+  HatId,
+  MaterialId,
+  PetId,
+  PlayerProfile,
+  WeaponId,
+  WeaponItemId,
+  WingId,
+} from './types';
+
+export interface WeaponCatalogItem {
+  id: WeaponItemId;
+  name: string;
+  archetype: WeaponId;
+  stars: number; // 1..5
+  atk: number;
+  def: number;
+  hp: number;
+  luck: number;
+  currency: CurrencyKind;
+  price: number;
+  color: string;
+  accent: string;
+  desc: string;
+}
+
+export interface ArmorCatalogItem {
+  id: ArmorId;
+  name: string;
+  stars: number; // 1..5
+  atk: number;
+  def: number;
+  hp: number;
+  luck: number;
+  currency: CurrencyKind;
+  price: number;
+  color: string;
+  trim: string;
+  desc: string;
+}
+
+export interface AccessoryItem<T extends string> {
+  id: T;
+  name: string;
+  stars: number;
+  currency: CurrencyKind;
+  price: number;
+  color: string;
+  bonusDef: number;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusDmg?: number;
+  desc: string;
+}
+
+export interface MaterialCatalogItem {
+  id: MaterialId;
+  name: string;
+  kind: 'stone' | 'gem' | 'luck' | 'protect';
+  tier: number;
+  currency: CurrencyKind;
+  price: number;
+  color: string;
+  glow: string;
+  // For stones: base success weight per stone
+  forgePower?: number;
+  // For luck charms: bonus success rate (0..1)
+  luckBonus?: number;
+  // For stat gems: permanent bonus when fused
+  statAtk?: number;
+  statDef?: number;
+  statHp?: number;
+  // Smelt gold value
+  smeltGold: number;
+  desc: string;
+}
+
+export interface ExpeditionStage {
+  stage: number;
+  name: string;
+  bossName: string;
+  mapId: 'meadow' | 'canyon' | 'mushroom';
+  bossHp: number;
+  bossColor: string;
+  difficulty: 'easy' | 'normal' | 'hard';
+  rewardCoins: number;
+  rewardGems: number;
+  rewardXp: number;
+  rewardStones: MaterialId[];
+  desc: string;
+}
+
+export const WEAPON_CATALOG: Record<WeaponItemId, WeaponCatalogItem> = {
+  ketapel_kayu: {
+    id: 'ketapel_kayu',
+    name: 'Meriam Kayu',
+    archetype: 'bazooka',
+    stars: 1,
+    atk: 18,
+    def: 0,
+    hp: 40,
+    luck: 2,
+    currency: 'gold',
+    price: 0,
+    color: '#92400e',
+    accent: '#fbbf24',
+    desc: 'Senjata awal ringan dan mudah dikendalikan.',
+  },
+  biji_ek: {
+    id: 'biji_ek',
+    name: 'Mortir Biji Ek',
+    archetype: 'mortar',
+    stars: 1,
+    atk: 26,
+    def: 2,
+    hp: 60,
+    luck: 2,
+    currency: 'gold',
+    price: 0,
+    color: '#78350f',
+    accent: '#d97706',
+    desc: 'Mortir bulat klasik dengan kawah besar.',
+  },
+  bom_semangka: {
+    id: 'bom_semangka',
+    name: 'Meriam Semangka',
+    archetype: 'mortar',
+    stars: 2,
+    atk: 46,
+    def: 8,
+    hp: 110,
+    luck: 4,
+    currency: 'gold',
+    price: 420,
+    color: '#16a34a',
+    accent: '#fb7185',
+    desc: 'Buah semangka segar berdaya ledak mantap!',
+  },
+  granat_nanas: {
+    id: 'granat_nanas',
+    name: 'Granat Nanas',
+    archetype: 'cluster',
+    stars: 3,
+    atk: 54,
+    def: 6,
+    hp: 120,
+    luck: 10,
+    currency: 'gem',
+    price: 75,
+    color: '#f59e0b',
+    accent: '#22c55e',
+    desc: 'Pecah menjadi 3 duri nanas tajam di puncak.',
+  },
+  meriam_cabai: {
+    id: 'meriam_cabai',
+    name: 'Bazooka Cabai',
+    archetype: 'bazooka',
+    stars: 3,
+    atk: 62,
+    def: 5,
+    hp: 100,
+    luck: 8,
+    currency: 'gold',
+    price: 680,
+    color: '#dc2626',
+    accent: '#fde047',
+    desc: 'Pedas! Cepat meluncur dan merobek tanah.',
+  },
+  lontar_durian: {
+    id: 'lontar_durian',
+    name: 'Lontar Durian',
+    archetype: 'cluster',
+    stars: 4,
+    atk: 78,
+    def: 12,
+    hp: 180,
+    luck: 12,
+    currency: 'gem',
+    price: 135,
+    color: '#84cc16',
+    accent: '#fde047',
+    desc: 'Raja buah berduri! Pecahannya menyapu luas.',
+  },
+  kendi_madu: {
+    id: 'kendi_madu',
+    name: 'Mortir Madu Emas',
+    archetype: 'mortar',
+    stars: 4,
+    atk: 88,
+    def: 18,
+    hp: 210,
+    luck: 14,
+    currency: 'gem',
+    price: 180,
+    color: '#eab308',
+    accent: '#fef08a',
+    desc: 'Ledakan madu lengket emas berkilau penuh daya.',
+  },
+  petir_surya: {
+    id: 'petir_surya',
+    name: 'Busur Surya',
+    archetype: 'cluster',
+    stars: 5,
+    atk: 112,
+    def: 20,
+    hp: 260,
+    luck: 20,
+    currency: 'gem',
+    price: 290,
+    color: '#06b6d4',
+    accent: '#fde047',
+    desc: 'Senjata legendaris bertenaga cahaya matahari!',
+  },
+};
+
+export const ARMOR_CATALOG: Record<ArmorId, ArmorCatalogItem> = {
+  tunik_daun: {
+    id: 'tunik_daun',
+    name: 'Tunik Daun',
+    stars: 1,
+    atk: 0,
+    def: 10,
+    hp: 90,
+    luck: 2,
+    currency: 'gold',
+    price: 0,
+    color: '#22c55e',
+    trim: '#bbf7d0',
+    desc: 'Baju daun segar ringan khas koloni semut.',
+  },
+  rompi_kulit: {
+    id: 'rompi_kulit',
+    name: 'Rompi Penjelajah',
+    stars: 2,
+    atk: 6,
+    def: 24,
+    hp: 170,
+    luck: 4,
+    currency: 'gold',
+    price: 280,
+    color: '#b45309',
+    trim: '#fde68a',
+    desc: 'Rompi kulit tangguh dengan sabuk kuningan.',
+  },
+  zirah_kumbang: {
+    id: 'zirah_kumbang',
+    name: 'Zirah Kumbang',
+    stars: 3,
+    atk: 10,
+    def: 40,
+    hp: 290,
+    luck: 6,
+    currency: 'gold',
+    price: 590,
+    color: '#0284c7',
+    trim: '#bae6fd',
+    desc: 'Pelindung cangkang biru mengilap anti ledakan.',
+  },
+  jubah_madu: {
+    id: 'jubah_madu',
+    name: 'Jubah Madu',
+    stars: 3,
+    atk: 14,
+    def: 48,
+    hp: 360,
+    luck: 14,
+    currency: 'gem',
+    price: 90,
+    color: '#f59e0b',
+    trim: '#fef9c3',
+    desc: 'Jubah emas berhias madu dengan keberuntungan tinggi.',
+  },
+  baju_api: {
+    id: 'baju_api',
+    name: 'Armor Bara Naga',
+    stars: 4,
+    atk: 24,
+    def: 66,
+    hp: 490,
+    luck: 10,
+    currency: 'gem',
+    price: 165,
+    color: '#dc2626',
+    trim: '#fde047',
+    desc: 'Pelat baja merah membara berenergi tempur tinggi.',
+  },
+  zirah_surya: {
+    id: 'zirah_surya',
+    name: 'Zirah Kristal Surya',
+    stars: 5,
+    atk: 34,
+    def: 88,
+    hp: 680,
+    luck: 18,
+    currency: 'gem',
+    price: 260,
+    color: '#0ea5e9',
+    trim: '#fef08a',
+    desc: 'Armor puncak berlapis kristal biru & emas suci.',
+  },
+};
+
+export const HAT_CATALOG: Record<HatId, AccessoryItem<HatId>> = {
+  explorer: { id: 'explorer', name: 'Helm Penjelajah', stars: 1, currency: 'gold', price: 0, color: '#fde047', bonusAtk: 2, bonusDef: 4, bonusHp: 20, desc: 'Helm kuning favorit prajurit muda.' },
+  bandana: { id: 'bandana', name: 'Bandana Api', stars: 2, currency: 'gold', price: 180, color: '#e11d48', bonusAtk: 8, bonusDef: 6, bonusHp: 45, desc: 'Ikat kepala merah bersemangat.' },
+  wizard: { id: 'wizard', name: 'Topi Bintang', stars: 3, currency: 'gem', price: 65, color: '#6d28d9', bonusAtk: 14, bonusDef: 10, bonusHp: 75, desc: 'Topi kerucut ungu bertabur bintang.' },
+  crown: { id: 'crown', name: 'Mahkota Emas', stars: 4, currency: 'gem', price: 140, color: '#fbbf24', bonusAtk: 20, bonusDef: 16, bonusHp: 120, desc: 'Mahkota juara penguasa arena.' },
+  samurai: { id: 'samurai', name: 'Helm Tanduk', stars: 5, currency: 'gem', price: 190, color: '#1e293b', bonusAtk: 28, bonusDef: 24, bonusHp: 160, desc: 'Helm tempur bertanduk emas legendaris.' },
+};
+
+export const WING_CATALOG: Record<WingId, AccessoryItem<WingId>> = {
+  none: { id: 'none', name: 'Tanpa Sayap', stars: 0, currency: 'gold', price: 0, color: 'transparent', bonusAtk: 0, bonusDef: 0, bonusHp: 0, desc: 'Tanpa hiasan punggung.' },
+  fairy: { id: 'fairy', name: 'Sayap Peri', stars: 1, currency: 'gold', price: 0, color: '#7dd3fc', bonusAtk: 2, bonusDef: 3, bonusHp: 25, desc: 'Sayap biru lembut berkilau.' },
+  angel: { id: 'angel', name: 'Sayap Awan', stars: 2, currency: 'gold', price: 360, color: '#f8fafc', bonusAtk: 6, bonusDef: 10, bonusHp: 80, desc: 'Sayap bulu putih sejuk.' },
+  fire: { id: 'fire', name: 'Sayap Bara', stars: 4, currency: 'gem', price: 120, color: '#f97316', bonusAtk: 18, bonusDef: 12, bonusHp: 110, desc: 'Sayap api menyala saat melayang.' },
+  crystal: { id: 'crystal', name: 'Sayap Kristal', stars: 5, currency: 'gem', price: 210, color: '#22d3ee', bonusAtk: 26, bonusDef: 20, bonusHp: 160, desc: 'Sayap kristal pelangi super keren!' },
+};
+
+export const PET_CATALOG: Record<PetId, AccessoryItem<PetId>> = {
+  none: { id: 'none', name: 'Tanpa Pet', stars: 0, currency: 'gold', price: 0, color: 'transparent', bonusAtk: 0, bonusDef: 0, bonusHp: 0, bonusDmg: 0, desc: 'Bertarung sendiri.' },
+  ladybug: { id: 'ladybug', name: 'Kumbang Merah', stars: 1, currency: 'gold', price: 0, color: '#ef4444', bonusAtk: 4, bonusDef: 4, bonusHp: 30, bonusDmg: 55, desc: 'Pendamping ceria penembak bola bantu.' },
+  bee: { id: 'bee', name: 'Lebah Madu', stars: 2, currency: 'gold', price: 420, color: '#facc15', bonusAtk: 10, bonusDef: 6, bonusHp: 55, bonusDmg: 72, desc: 'Serangan sengat ekstra tiap giliran.' },
+  firefly: { id: 'firefly', name: 'Kunang Cahaya', stars: 3, currency: 'gem', price: 110, color: '#38bdf8', bonusAtk: 14, bonusDef: 10, bonusHp: 90, bonusDmg: 88, desc: 'Menembakkan orb cahaya akurat.' },
+  dragonfly: { id: 'dragonfly', name: 'Capung Kristal', stars: 5, currency: 'gem', price: 220, color: '#10b981', bonusAtk: 22, bonusDef: 16, bonusHp: 140, bonusDmg: 110, desc: 'Pet tercepat dengan damage bantuan besar.' },
+};
+
+export const MATERIAL_CATALOG: Record<MaterialId, MaterialCatalogItem> = {
+  stone_1: { id: 'stone_1', name: 'Batu Tempa Lv.1', kind: 'stone', tier: 1, currency: 'gold', price: 35, color: '#a8a29e', glow: '#f5f5f4', forgePower: 14, smeltGold: 15, desc: 'Bahan dasar untuk memperkuat senjata & baju.' },
+  stone_2: { id: 'stone_2', name: 'Batu Tempa Lv.2', kind: 'stone', tier: 2, currency: 'gold', price: 85, color: '#22c55e', glow: '#bbf7d0', forgePower: 28, smeltGold: 38, desc: 'Batu hijau zamrud, peluang sukses lebih tinggi.' },
+  stone_3: { id: 'stone_3', name: 'Batu Tempa Lv.3', kind: 'stone', tier: 3, currency: 'gold', price: 210, color: '#0ea5e9', glow: '#bae6fd', forgePower: 46, smeltGold: 95, desc: 'Batu safir kuat untuk tempa tingkat menengah.' },
+  stone_4: { id: 'stone_4', name: 'Batu Tempa Lv.4', kind: 'stone', tier: 4, currency: 'gem', price: 25, color: '#a855f7', glow: '#e9d5ff', forgePower: 72, smeltGold: 220, desc: 'Batu ametis langka untuk tempa +7 ke atas.' },
+  stone_5: { id: 'stone_5', name: 'Batu Tempa Lv.5', kind: 'stone', tier: 5, currency: 'gem', price: 52, color: '#f59e0b', glow: '#fef08a', forgePower: 105, smeltGold: 480, desc: 'Batu emas murni, terbaik untuk tempa +12!' },
+  gem_merah: { id: 'gem_merah', name: 'Permata Bara', kind: 'gem', tier: 2, currency: 'gold', price: 130, color: '#ef4444', glow: '#fecaca', statAtk: 9, smeltGold: 60, desc: 'Dipasang di slot gear: permanen +9 ATK.' },
+  gem_biru: { id: 'gem_biru', name: 'Permata Angin', kind: 'gem', tier: 2, currency: 'gold', price: 130, color: '#3b82f6', glow: '#bfdbfe', statDef: 7, statHp: 30, smeltGold: 60, desc: 'Dipasang di slot gear: +7 DEF & +30 HP.' },
+  gem_hijau: { id: 'gem_hijau', name: 'Permata Daun', kind: 'gem', tier: 2, currency: 'gold', price: 130, color: '#10b981', glow: '#a7f3d0', statHp: 65, smeltGold: 60, desc: 'Dipasang di slot gear: permanen +65 HP.' },
+  gem_ungu: { id: 'gem_ungu', name: 'Permata Bintang', kind: 'gem', tier: 3, currency: 'gem', price: 22, color: '#8b5cf6', glow: '#ddd6fe', statAtk: 7, statDef: 5, statHp: 35, smeltGold: 180, desc: 'Permata serba bisa: +7 ATK, +5 DEF, +35 HP.' },
+  luck_15: { id: 'luck_15', name: 'Jimat Hoki +15%', kind: 'luck', tier: 1, currency: 'gold', price: 140, color: '#ec4899', glow: '#fbcfe8', luckBonus: 0.15, smeltGold: 65, desc: 'Tambahan +15% peluang sukses saat tempa.' },
+  luck_25: { id: 'luck_25', name: 'Jimat Hoki +25%', kind: 'luck', tier: 2, currency: 'gem', price: 26, color: '#f43f5e', glow: '#fecdd3', luckBonus: 0.25, smeltGold: 190, desc: 'Tambahan +25% peluang sukses saat tempa!' },
+  protect: { id: 'protect', name: 'Segel Pelindung', kind: 'protect', tier: 3, currency: 'gem', price: 32, color: '#06b6d4', glow: '#cffafe', smeltGold: 220, desc: 'Melindungi senjata/baju agar level tidak turun saat gagal (+7..+12).' },
+};
+
+export const STONE_ORDER: MaterialId[] = ['stone_1', 'stone_2', 'stone_3', 'stone_4', 'stone_5'];
+export const GEM_ORDER: MaterialId[] = ['gem_merah', 'gem_biru', 'gem_hijau', 'gem_ungu'];
+export const CHARM_ORDER: MaterialId[] = ['luck_15', 'luck_25', 'protect'];
+
+export const EXPEDITION_STAGES: ExpeditionStage[] = [
+  {
+    stage: 1,
+    name: 'Tahap 1: Penjaga Kebun',
+    bossName: 'Kumbang Daun',
+    mapId: 'meadow',
+    bossHp: 1350,
+    bossColor: '#15803d',
+    difficulty: 'easy',
+    rewardCoins: 180,
+    rewardGems: 18,
+    rewardXp: 70,
+    rewardStones: ['stone_1', 'stone_1', 'stone_2'],
+    desc: 'Pemanasan seru melawan penjaga bukit rumput.',
+  },
+  {
+    stage: 2,
+    name: 'Tahap 2: Penguasa Pasir',
+    bossName: 'Kalajengking Ngarai',
+    mapId: 'canyon',
+    bossHp: 1750,
+    bossColor: '#c2410c',
+    difficulty: 'normal',
+    rewardCoins: 260,
+    rewardGems: 28,
+    rewardXp: 100,
+    rewardStones: ['stone_2', 'stone_2', 'gem_merah'],
+    desc: 'Waspadai jembatan sempit di atas jurang gurun!',
+  },
+  {
+    stage: 3,
+    name: 'Tahap 3: Ratu Kumbang',
+    bossName: 'Ratu Kumbang',
+    mapId: 'mushroom',
+    bossHp: 2250,
+    bossColor: '#6b21a8',
+    difficulty: 'normal',
+    rewardCoins: 360,
+    rewardGems: 42,
+    rewardXp: 135,
+    rewardStones: ['stone_3', 'stone_3', 'gem_ungu', 'luck_15'],
+    desc: 'Ratu bersayap dari gua kristal Taman Jamur.',
+  },
+  {
+    stage: 4,
+    name: 'Tahap 4: Raja Bara',
+    bossName: 'Kumbang Vulkanik',
+    mapId: 'canyon',
+    bossHp: 2850,
+    bossColor: '#991b1b',
+    difficulty: 'hard',
+    rewardCoins: 480,
+    rewardGems: 62,
+    rewardXp: 175,
+    rewardStones: ['stone_3', 'stone_4', 'luck_25', 'protect'],
+    desc: 'Tembakan akurat angin kencang! Bawa Armor kuat.',
+  },
+  {
+    stage: 5,
+    name: 'Tahap 5: Kaisar Kristal',
+    bossName: 'Kaisar Rayap',
+    mapId: 'mushroom',
+    bossHp: 3500,
+    bossColor: '#0e7490',
+    difficulty: 'hard',
+    rewardCoins: 750,
+    rewardGems: 110,
+    rewardXp: 240,
+    rewardStones: ['stone_4', 'stone_5', 'gem_ungu', 'protect'],
+    desc: 'Ujian puncak Ngarai Ekspedisi — hadiah melimpah!',
+  },
+];
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  desc: string;
+  check: (p: PlayerProfile) => { cur: number; goal: number };
+  rewardCoins: number;
+  rewardGems: number;
+  rewardMat?: MaterialId;
+}
+
+export const QUESTS: QuestDef[] = [
+  {
+    id: 'q_win1',
+    title: 'Kemenangan Pertama',
+    desc: 'Menangkan 1 pertempuran apa pun.',
+    check: (p) => ({ cur: Math.min(1, p.wins), goal: 1 }),
+    rewardCoins: 160,
+    rewardGems: 15,
+    rewardMat: 'stone_2',
+  },
+  {
+    id: 'q_forge1',
+    title: 'Pandai Besi Muda',
+    desc: 'Lakukan tempa senjata atau baju 1 kali.',
+    check: (p) => ({ cur: Math.min(1, p.forgesDone), goal: 1 }),
+    rewardCoins: 140,
+    rewardGems: 12,
+    rewardMat: 'luck_15',
+  },
+  {
+    id: 'q_boss1',
+    title: 'Penakluk Ekspedisi',
+    desc: 'Kalahkan 1 Boss di Ngarai Ekspedisi.',
+    check: (p) => ({ cur: Math.min(1, p.bossWins), goal: 1 }),
+    rewardCoins: 260,
+    rewardGems: 30,
+    rewardMat: 'stone_3',
+  },
+  {
+    id: 'q_win5',
+    title: 'Prajurit Tangguh',
+    desc: 'Kumpulkan total 5 kemenangan.',
+    check: (p) => ({ cur: Math.min(5, p.wins), goal: 5 }),
+    rewardCoins: 420,
+    rewardGems: 55,
+    rewardMat: 'stone_4',
+  },
+];
+
+export const BODY_COLORS: Array<{ hex: string; label: string }> = [
+  { hex: '#ef4444', label: 'Merah' },
+  { hex: '#f97316', label: 'Oranye' },
+  { hex: '#eab308', label: 'Emas' },
+  { hex: '#22c55e', label: 'Hijau' },
+  { hex: '#0ea5e9', label: 'Biru' },
+  { hex: '#8b5cf6', label: 'Ungu' },
+];
+
+export function calcSocketBonus(sockets: MaterialId[] | undefined): { atk: number; def: number; hp: number } {
+  let atk = 0;
+  let def = 0;
+  let hp = 0;
+  for (const id of sockets ?? []) {
+    const m = MATERIAL_CATALOG[id];
+    if (!m) continue;
+    atk += m.statAtk ?? 0;
+    def += m.statDef ?? 0;
+    hp += m.statHp ?? 0;
+  }
+  return { atk, def, hp };
+}
+
+export function calcEquipmentStats(p: PlayerProfile): {
+  atk: number;
+  def: number;
+  maxHp: number;
+  luck: number;
+  combatPower: number;
+  wLevel: number;
+  aLevel: number;
+} {
+  const w = WEAPON_CATALOG[p.equippedWeapon] ?? WEAPON_CATALOG.ketapel_kayu;
+  const a = ARMOR_CATALOG[p.equippedArmor] ?? ARMOR_CATALOG.tunik_daun;
+  const h = HAT_CATALOG[p.hat] ?? HAT_CATALOG.explorer;
+  const wg = WING_CATALOG[p.wing] ?? WING_CATALOG.none;
+  const pt = PET_CATALOG[p.pet] ?? PET_CATALOG.none;
+  const wLevel = p.weaponLevels[w.id] ?? 0;
+  const aLevel = p.armorLevels[a.id] ?? 0;
+  const ws = calcSocketBonus(p.weaponSockets[w.id]);
+  const as = calcSocketBonus(p.armorSockets[a.id]);
+
+  const atk = Math.round(w.atk * (1 + wLevel * 0.11) + a.atk + h.bonusAtk + wg.bonusAtk + pt.bonusAtk + ws.atk + as.atk + (p.level - 1) * 4);
+  const def = Math.round(w.def + a.def * (1 + aLevel * 0.12) + h.bonusDef + wg.bonusDef + pt.bonusDef + ws.def + as.def + (p.level - 1) * 3);
+  const maxHp = Math.round(850 + (p.level - 1) * 55 + w.hp + a.hp * (1 + aLevel * 0.08) + h.bonusHp + wg.bonusHp + pt.bonusHp + ws.hp + as.hp);
+  const luck = w.luck + a.luck;
+  const combatPower = Math.round(atk * 5 + def * 4 + maxHp * 0.45 + luck * 3 + (wLevel + aLevel) * 28);
+
+  return { atk, def, maxHp, luck, combatPower, wLevel, aLevel };
+}
+
+export function getAuraInfo(level: number): { color: string; label: string } {
+  if (level >= 12) return { color: '#ec4899', label: 'Aura Pelangi Legendaris' };
+  if (level >= 9) return { color: '#a855f7', label: 'Aura Ungu Mistis' };
+  if (level >= 6) return { color: '#38bdf8', label: 'Aura Biru Petir' };
+  if (level >= 3) return { color: '#fde047', label: 'Aura Emas' };
+  return { color: 'transparent', label: 'Tanpa Aura' };
+}
+
+export function calcForgeSuccessRate(
+  currentLevel: number,
+  stones: MaterialId[],
+  luckCharm: MaterialId | null,
+): number {
+  if (stones.length === 0) return 0;
+  const target = currentLevel + 1;
+  const difficulty = 28 + Math.pow(target, 1.55) * 10;
+  let totalPower = 0;
+  for (const s of stones) {
+    totalPower += MATERIAL_CATALOG[s]?.forgePower ?? 0;
+  }
+  let rate = totalPower / difficulty;
+  if (luckCharm && MATERIAL_CATALOG[luckCharm]?.luckBonus) {
+    rate += MATERIAL_CATALOG[luckCharm].luckBonus!;
+  }
+  return Math.max(0.05, Math.min(1, rate));
+}
+
+export function forgeCoinCost(currentLevel: number): number {
+  return 60 + currentLevel * 45;
+}
+
+export function starsText(n: number): string {
+  return '★'.repeat(Math.max(0, Math.min(5, n)));
+}

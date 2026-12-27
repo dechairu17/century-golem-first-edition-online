@@ -75,6 +75,8 @@ import type {
   BotDifficulty,
   BubbleId,
   CurrencyKind,
+  EarStyleId,
+  EyeStyleId,
   GlassesId,
   HatId,
   HubScreen,
@@ -98,6 +100,7 @@ import {
   renderArenaLobby,
   renderBag,
   renderExpedition,
+  renderFaceSalon,
   renderForge,
   renderGuild,
   renderIslandHub,
@@ -162,6 +165,7 @@ export class ArenaSemutApp {
   private shopTab: 'weapon' | 'armor' | 'deco' | 'mat' = 'weapon';
   private shopFilter: 'all' | CurrencyKind = 'all';
   private bagTab: 'gear' | 'style' | 'mat' = 'gear';
+  private faceTab: 'eyes' | 'ears' | 'mouth' = 'eyes';
   private hubChatText = 'Halo, ayo main!';
   private forgeTab: 'enhance' | 'fuse' | 'smelt' = 'enhance';
   private forgeTarget: 'weapon' | 'armor' = 'weapon';
@@ -458,6 +462,8 @@ export class ArenaSemutApp {
       pantsItem: this.profile.equippedPants,
       hat: this.profile.hat,
       glasses: this.profile.glasses,
+      eyeStyle: this.profile.eyeStyle,
+      earStyle: this.profile.earStyle,
       mouth: this.profile.mouth,
       bubble: this.profile.bubble,
       wing: this.profile.wing,
@@ -545,6 +551,8 @@ export class ArenaSemutApp {
         pantsItem: c.pantsItem ?? 'celana_kain',
         hat: c.hat ?? 'explorer',
         glasses: c.glasses ?? 'none',
+        eyeStyle: c.eyeStyle ?? 'besar',
+        earStyle: c.earStyle ?? 'pentol',
         mouth: c.mouth ?? 'senyum',
         bubble: c.bubble ?? 'klasik',
         wing: c.wing ?? 'none',
@@ -1364,14 +1372,44 @@ export class ArenaSemutApp {
     ctx.beginPath(); ctx.arc(4, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // Sculpted Glossy Head + Twin Curved Antennae
+    // Customizable Ears / Club Antennae on top of head
     ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(0, -39); ctx.quadraticCurveTo(-5, -49, -11, -46 + Math.sin(t) * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(6, -39); ctx.quadraticCurveTo(11, -49, 16, -46 + Math.sin(t + 1) * 2); ctx.stroke();
+    if (a.earStyle === 'kelinci') {
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.ellipse(-4, -48, 4, 11, -0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(7, -48, 4, 11, 0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fbcfe8';
+      ctx.beginPath(); ctx.ellipse(-4, -48, 1.8, 7, -0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7, -48, 1.8, 7, 0.18, 0, Math.PI * 2); ctx.fill();
+    } else if (a.earStyle === 'kucing') {
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.moveTo(-9, -38); ctx.lineTo(-7, -51); ctx.lineTo(1, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, -40); ctx.lineTo(12, -51); ctx.lineTo(13, -38); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (a.earStyle === 'tanduk') {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.moveTo(-6, -39); ctx.lineTo(-13, -52); ctx.lineTo(0, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -39); ctx.lineTo(14, -52); ctx.lineTo(11, -39); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (a.earStyle === 'daun') {
+      ctx.strokeStyle = '#15803d'; ctx.beginPath(); ctx.moveTo(2, -41); ctx.lineTo(2, -49); ctx.stroke();
+      ctx.fillStyle = '#4ade80'; ctx.strokeStyle = '#14532d'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(-4, -50, 6, 3.2, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(8, -50, 6, 3.2, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (a.earStyle === 'lengkung') {
+      ctx.beginPath(); ctx.moveTo(0, -39); ctx.quadraticCurveTo(-5, -51, -12, -47 + Math.sin(t) * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -39); ctx.quadraticCurveTo(11, -51, 17, -47 + Math.sin(t + 1) * 2); ctx.stroke();
+    } else {
+      // Classic chubby bent club antennae ('pentol')
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.moveTo(-2, -39); ctx.lineTo(-6, -47); ctx.lineTo(2, -52); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(3, -52, 4.5, 3, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7, -39); ctx.lineTo(4, -47); ctx.lineTo(12, -52); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(13, -52, 4.5, 3, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    // Sculpted Glossy Bean Head
     ctx.fillStyle = a.hurtTimer > 0 ? '#fda4af' : a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(2, -31, 13.5, 12.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.beginPath(); ctx.ellipse(-2, -37, 4.5, 2.2, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(2, -31, 14, 12.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.44)';
+    ctx.beginPath(); ctx.ellipse(-3, -37, 4.8, 2.4, -0.35, 0, Math.PI * 2); ctx.fill();
 
     // All 5 Hats
     if (a.hat === 'explorer') {
@@ -1387,17 +1425,26 @@ export class ArenaSemutApp {
       ctx.fillStyle = '#e11d48'; ctx.fillRect(-11, -39, 26, 5.5);
     }
 
-    // Eyes
+    // Eyes (respects customizable eyeStyle!)
     if (a.expr === 'ko') {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(5, -34); ctx.lineTo(11, -28); ctx.moveTo(11, -34); ctx.lineTo(5, -28); ctx.stroke();
-    } else if (blink) {
+    } else if (blink || a.eyeStyle === 'imut') {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(5, -31); ctx.lineTo(11, -31); ctx.stroke();
+      ctx.beginPath(); ctx.arc(8, -30, 4.2, Math.PI, 0); ctx.stroke();
     } else {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -31, 4.7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(9.4, -31, 2.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8.5, -32.4, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(8, -31, 5.2, 6.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = a.eyeStyle === 'hati' ? '#ec4899' : '#0f172a';
+      ctx.beginPath(); ctx.arc(9.4, -30.5, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8.5, -32.4, 1.2, 0, Math.PI * 2); ctx.fill();
+      if (a.eyeStyle === 'keren') {
+        ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(3, -38); ctx.lineTo(13, -35); ctx.stroke();
+      } else if (a.eyeStyle === 'ngantuk') {
+        ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(2.5, -32.5); ctx.lineTo(13.5, -32.5); ctx.stroke();
+      }
     }
 
     // Glasses / Kacamata
@@ -1416,8 +1463,15 @@ export class ArenaSemutApp {
     }
 
     // Mouth / Mulut
-    if (a.expr === 'hurt') {
-      ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(9, -23, 2.6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    if (a.expr === 'hurt' || a.mouth === 'kaget') {
+      ctx.fillStyle = '#fb7185'; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(9, -23, 2.8, 3.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (a.mouth === 'lidah') {
+      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -25, 3.5, 0.1, Math.PI - 0.1); ctx.stroke();
+      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(9, -21.5, 2.3, 0, Math.PI); ctx.fill();
+    } else if (a.mouth === 'kucing_w') {
+      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(6, -24, 2.2, 0.1, Math.PI); ctx.arc(10.5, -24, 2.2, 0, Math.PI - 0.1); ctx.stroke();
     } else if (a.mouth === 'kumis') {
       ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.ellipse(8, -24, 5.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
     } else if (a.mouth === 'masker') {
@@ -1426,7 +1480,7 @@ export class ArenaSemutApp {
       ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9, -24); ctx.lineTo(18, -22); ctx.stroke();
       ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(19, -22, 3.2, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -26, 3.4, 0.1, Math.PI - 0.1); ctx.stroke();
+      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -26, 3.8, 0.1, Math.PI - 0.1); ctx.stroke();
     }
 
     ctx.restore(); ctx.restore();
@@ -1461,7 +1515,7 @@ export class ArenaSemutApp {
   private viewState(): ViewState {
     return {
       profile: this.profile, myName: this.myName, toast: this.toast, toastErr: this.toastErr, muted: isArenaMuted(),
-      shopTab: this.shopTab, shopFilter: this.shopFilter, bagTab: this.bagTab, hubChatText: this.hubChatText,
+      shopTab: this.shopTab, shopFilter: this.shopFilter, bagTab: this.bagTab, faceTab: this.faceTab, hubChatText: this.hubChatText,
       forgeTab: this.forgeTab, forgeTarget: this.forgeTarget, forgeStones: this.forgeStones, forgeLuck: this.forgeLuck, forgeProtect: this.forgeProtect,
       arenaTab: this.arenaTab, selectedMap: this.selectedMap, localMode: this.localMode, botDiff: this.botDiff,
       hasAuth: Boolean(this.auth.user), onlineCode: this.onlineCode, onlineMode: this.onlineMode, onlineStage: this.onlineStage, onlineRole: this.mp.role, onlineLobby: this.onlineLobby,
@@ -1476,6 +1530,7 @@ export class ArenaSemutApp {
       case 'shop': this.root.innerHTML = renderShop(s); break;
       case 'forge': this.root.innerHTML = renderForge(s); break;
       case 'bag': this.root.innerHTML = renderBag(s); break;
+      case 'face': this.root.innerHTML = renderFaceSalon(s); break;
       case 'expedition': this.root.innerHTML = renderExpedition(s); break;
       case 'arena': this.root.innerHTML = renderArenaLobby(s); break;
       case 'quests': this.root.innerHTML = renderQuests(s); break;
@@ -1701,6 +1756,16 @@ export class ArenaSemutApp {
           case 'buy-wing': { const r = buyWing(this.profile, el.dataset.id as WingId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-pet': { const r = buyPet(this.profile, el.dataset.id as PetId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'bag-tab': this.bagTab = el.dataset.tab as typeof this.bagTab; this.render(); return;
+          case 'face-tab': this.faceTab = el.dataset.tab as typeof this.faceTab; this.render(); return;
+          case 'set-eye':
+            this.profile.eyeStyle = el.dataset.id as EyeStyleId;
+            saveProfile(this.profile); arenaSfx.powerup(); this.setToast('👀 Gaya mata diperbarui!'); this.render(); return;
+          case 'set-ear':
+            this.profile.earStyle = el.dataset.id as EarStyleId;
+            saveProfile(this.profile); arenaSfx.powerup(); this.setToast('👂 Gaya telinga / antena diperbarui!'); this.render(); return;
+          case 'set-mouth':
+            this.profile.mouth = el.dataset.id as MouthId;
+            saveProfile(this.profile); arenaSfx.powerup(); this.setToast('😄 Gaya mulut diperbarui!'); this.render(); return;
           case 'say': if (el.dataset.text) this.sendChatBubble(el.dataset.text); return;
           case 'say-input': {
             const inp = this.root.querySelector<HTMLInputElement>('#as-game-chat');

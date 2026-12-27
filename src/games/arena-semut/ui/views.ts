@@ -3,7 +3,9 @@ import {
   BODY_COLORS,
   BUBBLE_CATALOG,
   CHARM_ORDER,
+  EAR_STYLES,
   EXPEDITION_STAGES,
+  EYE_STYLES,
   GEM_ORDER,
   GLASSES_CATALOG,
   HAT_CATALOG,
@@ -27,6 +29,8 @@ import type {
   BotDifficulty,
   BubbleId,
   CurrencyKind,
+  EarStyleId,
+  EyeStyleId,
   GlassesId,
   HatId,
   LobbyPlayer,
@@ -44,6 +48,8 @@ import {
   armorSvg,
   bubbleSvg,
   currencyIcon,
+  earPreviewSvg,
+  eyePreviewSvg,
   glassesSvg,
   hatSvg,
   materialSvg,
@@ -64,8 +70,9 @@ export interface ViewState {
   // Shop
   shopTab: 'weapon' | 'armor' | 'deco' | 'mat';
   shopFilter: 'all' | CurrencyKind;
-  // Bag
+  // Bag & Face Salon
   bagTab: 'gear' | 'style' | 'mat';
+  faceTab: 'eyes' | 'ears' | 'mouth';
   // Forge
   forgeTab: 'enhance' | 'fuse' | 'smelt';
   forgeTarget: 'weapon' | 'armor';
@@ -218,6 +225,7 @@ export function renderIslandHub(s: ViewState): string {
         <button class="as-map-pin dungeon" style="left:71%;top:67%" data-as="nav" data-to="expedition">👑 Ngarai Ekspedisi</button>
 
         <nav class="as-hub-dock" aria-label="Menu Cepat">
+          <button class="as-dock-btn" data-as="nav" data-to="face"><span>🎨</span><span>Wajah</span></button>
           <button class="as-dock-btn" data-as="nav" data-to="shop"><span>🛒</span><span>Toko</span></button>
           <button class="as-dock-btn" data-as="nav" data-to="forge"><span>⚒️</span><span>Tempa</span></button>
           <button class="as-dock-btn" data-as="nav" data-to="bag"><span>🎒</span><span>Tas</span></button>
@@ -617,18 +625,30 @@ export function renderBag(s: ViewState): string {
         <input class="field-input" id="as-bubble-input" maxlength="24" value="${esc(s.hubChatText)}" placeholder="Ketik pesan balon chat..." style="padding:5px 8px;font-size:12px;flex:1" />
       </div>
 
-      <div style="text-align:center;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;color:#7c2d12">
-        ${esc(s.myName)} · Lv.${s.profile.level} · <span style="color:#ea580c">Daya Juang ${st.combatPower}</span>
+      <div class="as-lv-banner">
+        <div class="as-lv-side">
+          <div><b>${esc(s.myName)}</b></div>
+          <div>Nyawa: <b>${st.maxHp}</b></div>
+        </div>
+        <div class="as-lv-orb">
+          <small>LV</small>
+          <span>${s.profile.level}</span>
+        </div>
+        <div class="as-lv-side" style="text-align:right">
+          <div>Daya Juang: <b style="color:#ea580c">${st.combatPower}</b></div>
+          <div>EXP: <b>${s.profile.xp}/${xpNeededForLevel(s.profile.level)}</b></div>
+        </div>
       </div>
 
       <div class="as-sheet-stats">
         <span>⚔️ Serangan: <b>${st.atk}</b></span>
         <span>🛡️ Pertahanan: <b>${st.def}</b></span>
-        <span>❤️ Nyawa Max: <b>${st.maxHp}</b></span>
         <span>🍀 Hoki: <b>${st.luck}</b></span>
+        <span>⚡ Energi: <b>240</b></span>
         <span>🏆 Menang: <b>${s.profile.wins}</b></span>
         <span>👑 Boss: <b>${s.profile.bossWins}</b></span>
       </div>
+      <button class="as-btn-soft" style="width:100%" data-as="nav" data-to="face">🎨 Atur Mata, Telinga & Mulut (Gratis!)</button>
     </div>
   `;
 
@@ -904,4 +924,75 @@ export function renderGuild(s: ViewState): string {
     <button class="as-btn-gold" data-as="nav" data-to="arena">⚔️ Kembali ke Arena Tempur</button>
   </div>`;
   return windowShell('🏰 Serikat', body, s.profile, s.toast, s.toastErr);
+}
+
+// ==================== 8. SALON WAJAH & KARAKTER (100% GRATIS!) ====================
+export function renderFaceSalon(s: ViewState): string {
+  const freeMouths: MouthId[] = ['senyum', 'seringai', 'kaget', 'lidah', 'kucing_w'];
+  let grid = '';
+
+  if (s.faceTab === 'eyes') {
+    grid = EYE_STYLES.map((item) => {
+      const active = s.profile.eyeStyle === item.id;
+      return `<button class="as-face-card ${active ? 'active' : ''}" data-as="set-eye" data-id="${item.id as EyeStyleId}">
+        <div class="as-item-art-box">${eyePreviewSvg(item.id, 62)}</div>
+        <div class="as-item-card-title">${item.name}</div>
+        <div class="as-item-stats">${item.desc}</div>
+        <span class="as-free-badge">${active ? '✓ Dipakai' : 'GRATIS'}</span>
+      </button>`;
+    }).join('');
+  } else if (s.faceTab === 'ears') {
+    grid = EAR_STYLES.map((item) => {
+      const active = s.profile.earStyle === item.id;
+      return `<button class="as-face-card ${active ? 'active' : ''}" data-as="set-ear" data-id="${item.id as EarStyleId}">
+        <div class="as-item-art-box">${earPreviewSvg(item.id, s.profile.bodyColor, 66)}</div>
+        <div class="as-item-card-title">${item.name}</div>
+        <div class="as-item-stats">${item.desc}</div>
+        <span class="as-free-badge">${active ? '✓ Dipakai' : 'GRATIS'}</span>
+      </button>`;
+    }).join('');
+  } else {
+    const allowed = Array.from(new Set<MouthId>([...freeMouths, ...s.profile.ownedMouths]));
+    grid = allowed.map((id) => {
+      const def = MOUTH_CATALOG[id];
+      const active = s.profile.mouth === id;
+      return `<button class="as-face-card ${active ? 'active' : ''}" data-as="set-mouth" data-id="${id}">
+        <div class="as-item-art-box">${mouthSvg(id, 58)}</div>
+        <div class="as-item-card-title">${def.name}</div>
+        <div class="as-item-stats">${def.desc}</div>
+        <span class="as-free-badge">${active ? '✓ Dipakai' : freeMouths.includes(id) ? 'GRATIS' : 'Dimiliki'}</span>
+      </button>`;
+    }).join('');
+  }
+
+  const body = `
+    <div class="as-forge-layout">
+      <div class="as-spotlight-stage">
+        <div class="as-spotlight-curtain">
+          ${renderAntHeroSvg(s.profile, 220)}
+          <div class="as-spotlight-pad"></div>
+        </div>
+        <div style="text-align:center;color:#fff;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px">
+          ${esc(s.myName)} · Warna Badan (Gratis!)
+        </div>
+        <div class="as-swatch-row">
+          ${BODY_COLORS.map((c) => `<button class="as-color-dot ${s.profile.bodyColor === c.hex ? 'active' : ''}" data-as="body-color" data-color="${c.hex}" title="${c.label}" style="background:${c.hex};width:24px;height:24px"></button>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;width:100%;margin-top:4px">
+          <button class="as-btn-soft" style="flex:1" data-as="nav" data-to="bag">🎒 Buka Tas</button>
+          <button class="as-btn-primary" style="flex:1" data-as="nav" data-to="arena">▶ Siap Main!</button>
+        </div>
+      </div>
+
+      <div class="as-parchment">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="as-filter-chip ${s.faceTab === 'eyes' ? 'active' : ''}" data-as="face-tab" data-tab="eyes">👀 Mata (Gratis)</button>
+          <button class="as-filter-chip ${s.faceTab === 'ears' ? 'active' : ''}" data-as="face-tab" data-tab="ears">👂 Telinga / Antena</button>
+          <button class="as-filter-chip ${s.faceTab === 'mouth' ? 'active' : ''}" data-as="face-tab" data-tab="mouth">😄 Mulut</button>
+        </div>
+        <div class="as-face-grid">${grid}</div>
+      </div>
+    </div>
+  `;
+  return windowShell('🎨 Salon Wajah Semut (Gratis!)', body, s.profile, s.toast, s.toastErr);
 }

@@ -23,7 +23,9 @@ export type ArmorId =
 export type HatId = 'explorer' | 'bandana' | 'wizard' | 'crown' | 'samurai';
 export type PantsId = 'celana_kain' | 'celana_penjelajah' | 'celana_zirah' | 'celana_bara' | 'celana_surya';
 export type GlassesId = 'none' | 'bulat' | 'hitam' | 'goggle' | 'bintang';
-export type MouthId = 'senyum' | 'seringai' | 'kumis' | 'masker' | 'permen';
+export type EyeStyleId = 'besar' | 'ceria' | 'keren' | 'imut' | 'ngantuk' | 'hati';
+export type EarStyleId = 'pentol' | 'lengkung' | 'kelinci' | 'kucing' | 'tanduk' | 'daun';
+export type MouthId = 'senyum' | 'seringai' | 'kaget' | 'lidah' | 'kucing_w' | 'kumis' | 'masker' | 'permen';
 export type BubbleId = 'klasik' | 'awan' | 'api' | 'bintang' | 'kerajaan';
 export type WingId = 'none' | 'fairy' | 'angel' | 'fire' | 'crystal';
 export type PetId = 'none' | 'ladybug' | 'bee' | 'firefly' | 'dragonfly';
@@ -70,6 +72,7 @@ export type HubScreen =
   | 'shop'
   | 'forge'
   | 'bag'
+  | 'face'
   | 'rank'
   | 'quests'
   | 'guild'
@@ -97,6 +100,8 @@ export interface PlayerProfile {
   equippedPants: PantsId;
   hat: HatId;
   glasses: GlassesId;
+  eyeStyle: EyeStyleId;
+  earStyle: EarStyleId;
   mouth: MouthId;
   bubble: BubbleId;
   wing: WingId;
@@ -180,6 +185,8 @@ export interface AntConfig {
   pantsItem?: PantsId;
   hat?: HatId;
   glasses?: GlassesId;
+  eyeStyle?: EyeStyleId;
+  earStyle?: EarStyleId;
   mouth?: MouthId;
   bubble?: BubbleId;
   wing?: WingId;
@@ -206,6 +213,8 @@ export interface AntState {
   pantsItem: PantsId;
   hat: HatId;
   glasses: GlassesId;
+  eyeStyle: EyeStyleId;
+  earStyle: EarStyleId;
   mouth: MouthId;
   bubble: BubbleId;
   wing: WingId;

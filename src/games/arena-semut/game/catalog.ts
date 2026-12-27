@@ -2,6 +2,8 @@ import type {
   ArmorId,
   BubbleId,
   CurrencyKind,
+  EarStyleId,
+  EyeStyleId,
   GlassesId,
   HatId,
   MaterialId,
@@ -322,9 +324,30 @@ export const GLASSES_CATALOG: Record<GlassesId, AccessoryItem<GlassesId>> = {
   bintang: { id: 'bintang', name: 'Kacamata Bintang', stars: 4, currency: 'gem', price: 105, color: '#ec4899', bonusAtk: 18, bonusDef: 10, bonusHp: 110, desc: 'Gaya pop bintang berkilau di arena.' },
 };
 
+export const EYE_STYLES: Array<{ id: EyeStyleId; name: string; desc: string }> = [
+  { id: 'besar', name: 'Besar Imut', desc: 'Mata oval besar khas semut ceria!' },
+  { id: 'ceria', name: 'Berbinar', desc: 'Mata penuh cahaya bintang berkilau.' },
+  { id: 'keren', name: 'Fokus Tajam', desc: 'Tatapan berani siap menembak.' },
+  { id: 'imut', name: 'Senyum ^ ^', desc: 'Mata melengkung penuh tawa!' },
+  { id: 'ngantuk', name: 'Santai Kalem', desc: 'Ekspresi rileks tapi jago bidik.' },
+  { id: 'hati', name: 'Mata Hati', desc: 'Pupil hati pink super menggemaskan!' },
+];
+
+export const EAR_STYLES: Array<{ id: EarStyleId; name: string; desc: string }> = [
+  { id: 'pentol', name: 'Antena Pentol', desc: 'Antena semut klasik melengkung lucu.' },
+  { id: 'lengkung', name: 'Antena Lentik', desc: 'Antena tipis lentik elegan.' },
+  { id: 'kelinci', name: 'Telinga Kelinci', desc: 'Telinga panjang imut bernuansa pink!' },
+  { id: 'kucing', name: 'Telinga Kucing', desc: 'Telinga runcing mungil menggemaskan.' },
+  { id: 'tanduk', name: 'Tanduk Mini', desc: 'Tanduk emas kecil gagah.' },
+  { id: 'daun', name: 'Tunas Daun', desc: 'Daun hijau segar tumbuh di kepala!' },
+];
+
 export const MOUTH_CATALOG: Record<MouthId, AccessoryItem<MouthId>> = {
-  senyum: { id: 'senyum', name: 'Senyum Ceria', stars: 1, currency: 'gold', price: 0, color: '#fb7185', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Senyum ramah semut muda.' },
-  seringai: { id: 'seringai', name: 'Seringai Jagoan', stars: 1, currency: 'gold', price: 90, color: '#f59e0b', bonusAtk: 4, bonusDef: 1, bonusHp: 20, desc: 'Ekspresi percaya diri sebelum menembak.' },
+  senyum: { id: 'senyum', name: 'Senyum Ceria', stars: 1, currency: 'gold', price: 0, color: '#fb7185', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Senyum lebar ramah semut muda.' },
+  seringai: { id: 'seringai', name: 'Seringai Jagoan', stars: 1, currency: 'gold', price: 0, color: '#f59e0b', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Ekspresi percaya diri sebelum menembak.' },
+  kaget: { id: 'kaget', name: 'Mulut Imut O', stars: 1, currency: 'gold', price: 0, color: '#fb7185', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Mulut mungil terkejut yang lucu!' },
+  lidah: { id: 'lidah', name: 'Melet Lucu', stars: 1, currency: 'gold', price: 0, color: '#f43f5e', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Gaya jail melet santai!' },
+  kucing_w: { id: 'kucing_w', name: 'Mulut Kucing :3', stars: 1, currency: 'gold', price: 0, color: '#ec4899', bonusAtk: 0, bonusDef: 0, bonusHp: 10, desc: 'Ekspresi manis berbentuk :3.' },
   kumis: { id: 'kumis', name: 'Kumis Kapten', stars: 2, currency: 'gold', price: 190, color: '#451a03', bonusAtk: 7, bonusDef: 5, bonusHp: 40, desc: 'Kumis tebal gagah sang kapten.' },
   masker: { id: 'masker', name: 'Masker Ninja', stars: 3, currency: 'gem', price: 50, color: '#334155', bonusAtk: 13, bonusDef: 9, bonusHp: 65, desc: 'Menutup mulut dengan kain tempur keren.' },
   permen: { id: 'permen', name: 'Lollipop Madu', stars: 3, currency: 'gem', price: 70, color: '#f43f5e', bonusAtk: 11, bonusDef: 6, bonusHp: 85, desc: 'Permen manis yang selalu digigit santai!' },

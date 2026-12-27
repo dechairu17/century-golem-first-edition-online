@@ -12,6 +12,8 @@ import {
 import type {
   ArmorId,
   BubbleId,
+  EarStyleId,
+  EyeStyleId,
   GlassesId,
   HatId,
   MaterialId,
@@ -172,14 +174,31 @@ export function glassesSvg(id: GlassesId, size = 54): string {
 export function mouthSvg(id: MouthId, size = 54): string {
   if (id === 'senyum') {
     return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
-      <path d="M16 28q16 22 32 0" fill="#fb7185" stroke="#3b1e0a" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M22 30h20" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M14 28q18 22 36 0" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M12 24l6 6M52 24l-6 6" stroke="#3b1e0a" stroke-width="2.6" stroke-linecap="round"/>
     </svg>`;
   }
   if (id === 'seringai') {
     return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
       <path d="M14 36q18 8 36-10" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
       <path d="M40 28l6 6" stroke="#3b1e0a" stroke-width="3" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'kaget') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="34" rx="9" ry="11" fill="#fb7185" stroke="#3b1e0a" stroke-width="3.2"/>
+      <ellipse cx="30" cy="30" rx="3" ry="2.5" fill="#fff" opacity="0.65"/>
+    </svg>`;
+  }
+  if (id === 'lidah') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <path d="M14 28q18 14 36 0" fill="none" stroke="#3b1e0a" stroke-width="3.8" stroke-linecap="round"/>
+      <path d="M26 35v10a6 6 0 0 0 12 0V35z" fill="#fb7185" stroke="#3b1e0a" stroke-width="2.6"/>
+    </svg>`;
+  }
+  if (id === 'kucing_w') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64">
+      <path d="M14 30q9 14 18 0q9 14 18 0" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
   }
   if (id === 'kumis') {
@@ -198,6 +217,96 @@ export function mouthSvg(id: MouthId, size = 54): string {
     <circle cx="44" cy="24" r="11" fill="#f43f5e" stroke="#3b1e0a" stroke-width="2.8"/>
     <path d="M39 20a6 6 0 0 1 10 5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
   </svg>`;
+}
+
+// ==================== EYES & EARS PREVIEW SVGS ====================
+export function eyePreviewSvg(id: EyeStyleId, size = 56): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 68 48">
+    ${renderEyesLayer(id, 24, 24, 44, 24)}
+  </svg>`;
+}
+
+export function earPreviewSvg(id: EarStyleId, color: string, size = 56): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 90 52">
+    ${renderEarsLayer(id, color, 45, 44)}
+  </svg>`;
+}
+
+function renderEyesLayer(style: EyeStyleId, lx: number, ly: number, rx: number, ry: number): string {
+  if (style === 'imut') {
+    return `<path d="M${lx - 9} ${ly + 3}q9-13 18 0" fill="none" stroke="#3b1e0a" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M${rx - 9} ${ry + 3}q9-13 18 0" fill="none" stroke="#3b1e0a" stroke-width="4.2" stroke-linecap="round"/>`;
+  }
+  if (style === 'ceria') {
+    return `<ellipse cx="${lx}" cy="${ly}" rx="10.5" ry="12.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <ellipse cx="${rx}" cy="${ry}" rx="10.5" ry="12.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <circle cx="${lx + 1}" cy="${ly + 1}" r="5.6" fill="#0f172a"/><circle cx="${rx + 1}" cy="${ry + 1}" r="5.6" fill="#0f172a"/>
+      <circle cx="${lx - 1.5}" cy="${ly - 2.5}" r="2.6" fill="#fff"/><circle cx="${rx - 1.5}" cy="${ry - 2.5}" r="2.6" fill="#fff"/>
+      <circle cx="${lx + 3}" cy="${ly + 3}" r="1.4" fill="#fde047"/><circle cx="${rx + 3}" cy="${ry + 3}" r="1.4" fill="#fde047"/>`;
+  }
+  if (style === 'keren') {
+    return `<ellipse cx="${lx}" cy="${ly}" rx="10" ry="11.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <ellipse cx="${rx}" cy="${ry}" rx="10" ry="11.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <circle cx="${lx + 2}" cy="${ly + 1}" r="4.6" fill="#0f172a"/><circle cx="${rx + 2}" cy="${ry + 1}" r="4.6" fill="#0f172a"/>
+      <path d="M${lx - 9} ${ly - 11}l16 5M${rx + 9} ${ry - 11}l-16 5" stroke="#3b1e0a" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+  if (style === 'ngantuk') {
+    return `<ellipse cx="${lx}" cy="${ly + 1}" rx="10" ry="10.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <ellipse cx="${rx}" cy="${ry + 1}" rx="10" ry="10.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <circle cx="${lx + 1}" cy="${ly + 3}" r="4.4" fill="#0f172a"/><circle cx="${rx + 1}" cy="${ry + 3}" r="4.4" fill="#0f172a"/>
+      <path d="M${lx - 10} ${ly - 1}h20M${rx - 10} ${ry - 1}h20" stroke="#3b1e0a" stroke-width="3.4" stroke-linecap="round"/>`;
+  }
+  if (style === 'hati') {
+    const heart = (cx: number, cy: number) =>
+      `<path d="M${cx} ${cy + 5.5}c-6-4-7-9.5-3.5-10.5 2-.5 3.5 1 3.5 2.5 0-1.5 1.5-3 3.5-2.5 3.5 1 2.5 6.5-3.5 10.5z" fill="#ec4899" stroke="#9d174d" stroke-width="1"/>`;
+    return `<ellipse cx="${lx}" cy="${ly}" rx="10.5" ry="12.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      <ellipse cx="${rx}" cy="${ry}" rx="10.5" ry="12.5" fill="#fff" stroke="#3b1e0a" stroke-width="2.2"/>
+      ${heart(lx + 1, ly + 1)}${heart(rx + 1, ry + 1)}`;
+  }
+  // Classic huge close-set oval 'besar' eyes with cute raised brows!
+  return `<path d="M${lx - 4} ${ly - 15}l5-2M${rx + 4} ${ry - 15}l-5-2" stroke="#3b1e0a" stroke-width="2.8" stroke-linecap="round"/>
+    <ellipse cx="${lx}" cy="${ly}" rx="11.2" ry="13.8" fill="#fff" stroke="#3b1e0a" stroke-width="2.4"/>
+    <ellipse cx="${rx}" cy="${ry}" rx="11.2" ry="13.8" fill="#fff" stroke="#3b1e0a" stroke-width="2.4"/>
+    <ellipse cx="${lx + 2.4}" cy="${ly + 1.4}" rx="4.8" ry="6.2" fill="#1c1109"/>
+    <ellipse cx="${rx - 0.8}" cy="${ry + 1.4}" rx="4.8" ry="6.2" fill="#1c1109"/>
+    <circle cx="${lx + 0.8}" cy="${ly - 1.8}" r="2.2" fill="#fff"/><circle cx="${rx - 2.2}" cy="${ry - 1.8}" r="2.2" fill="#fff"/>`;
+}
+
+function renderEarsLayer(style: EarStyleId, color: string, cx: number, topY: number): string {
+  if (style === 'lengkung') {
+    return `<path d="M${cx - 12} ${topY}Q${cx - 24} ${topY - 26} ${cx - 38} ${topY - 18}" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M${cx + 12} ${topY}Q${cx + 26} ${topY - 26} ${cx + 40} ${topY - 18}" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="${cx - 38}" cy="${topY - 18}" r="4.5" fill="${color}" stroke="#3b1e0a" stroke-width="2"/>
+      <circle cx="${cx + 40}" cy="${topY - 18}" r="4.5" fill="${color}" stroke="#3b1e0a" stroke-width="2"/>`;
+  }
+  if (style === 'kelinci') {
+    return `<ellipse cx="${cx - 16}" cy="${topY - 22}" rx="8.5" ry="20" transform="rotate(-12 ${cx - 16} ${topY - 22})" fill="${color}" stroke="#3b1e0a" stroke-width="2.6"/>
+      <ellipse cx="${cx - 16}" cy="${topY - 22}" rx="4" ry="13" transform="rotate(-12 ${cx - 16} ${topY - 22})" fill="#fbcfe8"/>
+      <ellipse cx="${cx + 16}" cy="${topY - 22}" rx="8.5" ry="20" transform="rotate(12 ${cx + 16} ${topY - 22})" fill="${color}" stroke="#3b1e0a" stroke-width="2.6"/>
+      <ellipse cx="${cx + 16}" cy="${topY - 22}" rx="4" ry="13" transform="rotate(12 ${cx + 16} ${topY - 22})" fill="#fbcfe8"/>`;
+  }
+  if (style === 'kucing') {
+    return `<polygon points="${cx - 28},${topY + 2} ${cx - 24},${topY - 26} ${cx - 5},${topY - 4}" fill="${color}" stroke="#3b1e0a" stroke-width="2.8" stroke-linejoin="round"/>
+      <polygon points="${cx - 23},${topY - 3} ${cx - 21},${topY - 18} ${cx - 11},${topY - 5}" fill="#fbcfe8"/>
+      <polygon points="${cx + 28},${topY + 2} ${cx + 24},${topY - 26} ${cx + 5},${topY - 4}" fill="${color}" stroke="#3b1e0a" stroke-width="2.8" stroke-linejoin="round"/>
+      <polygon points="${cx + 23},${topY - 3} ${cx + 21},${topY - 18} ${cx + 11},${topY - 5}" fill="#fbcfe8"/>`;
+  }
+  if (style === 'tanduk') {
+    return `<path d="M${cx - 16} ${topY}Q${cx - 32} ${topY - 14} ${cx - 24} ${topY - 30}Q${cx - 14} ${topY - 16} ${cx - 8} ${topY - 4}z" fill="#fde047" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M${cx + 16} ${topY}Q${cx + 32} ${topY - 14} ${cx + 24} ${topY - 30}Q${cx + 14} ${topY - 16} ${cx + 8} ${topY - 4}z" fill="#fde047" stroke="#3b1e0a" stroke-width="2.4" stroke-linejoin="round"/>`;
+  }
+  if (style === 'daun') {
+    return `<path d="M${cx} ${topY}V${topY - 16}" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="${cx - 12}" cy="${topY - 18}" rx="12" ry="6.5" transform="rotate(-24 ${cx - 12} ${topY - 18})" fill="#4ade80" stroke="#14532d" stroke-width="2.2"/>
+      <ellipse cx="${cx + 12}" cy="${topY - 18}" rx="12" ry="6.5" transform="rotate(24 ${cx + 12} ${topY - 18})" fill="#22c55e" stroke="#14532d" stroke-width="2.2"/>`;
+  }
+  // Classic bent club-shaped chubby ant antennae ('pentol')!
+  return `<path d="M${cx - 14} ${topY}L${cx - 22} ${topY - 16}L${cx - 6} ${topY - 26}" fill="none" stroke="#3b1e0a" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M${cx - 14} ${topY}L${cx - 22} ${topY - 16}L${cx - 6} ${topY - 26}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="${cx - 5}" cy="${topY - 26}" rx="8.5" ry="5.5" transform="rotate(-22 ${cx - 5} ${topY - 26})" fill="${color}" stroke="#3b1e0a" stroke-width="2.4"/>
+    <path d="M${cx + 10} ${topY}L${cx + 2} ${topY - 16}L${cx + 18} ${topY - 26}" fill="none" stroke="#3b1e0a" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M${cx + 10} ${topY}L${cx + 2} ${topY - 16}L${cx + 18} ${topY - 26}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="${cx + 19}" cy="${topY - 26}" rx="8.5" ry="5.5" transform="rotate(-22 ${cx + 19} ${topY - 26})" fill="${color}" stroke="#3b1e0a" stroke-width="2.4"/>`;
 }
 
 // ==================== CHAT BUBBLE / GELEMBUNG CHAT ====================
@@ -303,11 +412,11 @@ export function materialSvg(id: MaterialId, size = 46): string {
   </svg>`;
 }
 
-// ==================== GLOSSY 3D-SHADED BIPEDAL ANT WARRIOR ====================
+// ==================== GLOSSY 3D-SHADED 3/4 BEAN-HEADED CHIBI ANT ====================
 export function renderAntHeroSvg(
   p: Pick<
     PlayerProfile,
-    'bodyColor' | 'equippedWeapon' | 'equippedArmor' | 'equippedPants' | 'hat' | 'glasses' | 'mouth' | 'wing' | 'pet' | 'weaponLevels' | 'armorLevels'
+    'bodyColor' | 'equippedWeapon' | 'equippedArmor' | 'equippedPants' | 'hat' | 'glasses' | 'eyeStyle' | 'earStyle' | 'mouth' | 'wing' | 'pet' | 'weaponLevels' | 'armorLevels'
   >,
   size = 168,
 ): string {
@@ -324,106 +433,104 @@ export function renderAntHeroSvg(
 
   const hatSvgLayer =
     p.hat === 'crown'
-      ? `<path d="M68 50L70 28l11 10 8-16 8 16 11-10 2 22z" fill="#fbbf24" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/><circle cx="89" cy="42" r="3.4" fill="#ef4444" stroke="#3b1e0a" stroke-width="1.4"/>`
+      ? `<path d="M68 48L70 28l11 10 8-16 8 16 11-10 2 20z" fill="#fbbf24" stroke="#3b1e0a" stroke-width="2.6" stroke-linejoin="round"/><circle cx="89" cy="40" r="3.4" fill="#ef4444" stroke="#3b1e0a" stroke-width="1.4"/>`
       : p.hat === 'wizard'
-        ? `<ellipse cx="89" cy="52" rx="33" ry="7.5" fill="#4c1d95" stroke="#2e1065" stroke-width="2.6"/><path d="M66 50L91 12l21 38z" fill="#7c3aed" stroke="#2e1065" stroke-width="2.6" stroke-linejoin="round"/><circle cx="90" cy="30" r="3" fill="#fde047"/>`
+        ? `<ellipse cx="88" cy="48" rx="34" ry="7.5" fill="#4c1d95" stroke="#2e1065" stroke-width="2.6"/><path d="M65 46L90 10l21 36z" fill="#7c3aed" stroke="#2e1065" stroke-width="2.6" stroke-linejoin="round"/><circle cx="90" cy="27" r="3" fill="#fde047"/>`
         : p.hat === 'bandana'
-          ? `<rect x="61" y="45" width="56" height="11" rx="5" fill="#e11d48" stroke="#3b1e0a" stroke-width="2.5"/><path d="M61 51l-15 9 5 9 12-10z" fill="#f43f5e" stroke="#3b1e0a" stroke-width="2.2"/>`
+          ? `<rect x="57" y="42" width="62" height="10" rx="5" fill="#e11d48" stroke="#3b1e0a" stroke-width="2.5"/><path d="M57 47l-14 9 4 8 12-9z" fill="#f43f5e" stroke="#3b1e0a" stroke-width="2"/>`
           : p.hat === 'samurai'
-            ? `<path d="M62 52a27 24 0 0 1 54 0z" fill="#1e293b" stroke="#0f172a" stroke-width="2.6"/><path d="M89 30L64 13l10 23M89 30l25-17-10 23" fill="#fde047" stroke="#3b1e0a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="89" cy="36" r="4" fill="#ef4444"/>`
-            : `<path d="M62 52a27 21 0 0 1 54 0z" fill="#fde047" stroke="#3b1e0a" stroke-width="2.6"/><ellipse cx="89" cy="52" rx="31" ry="5.8" fill="#f59e0b" stroke="#3b1e0a" stroke-width="2.2"/>`;
+            ? `<path d="M59 48a30 22 0 0 1 60 0z" fill="#1e293b" stroke="#0f172a" stroke-width="2.6"/><path d="M89 28L63 11l10 23M89 28l26-17-10 23" fill="#fde047" stroke="#3b1e0a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="89" cy="34" r="4" fill="#ef4444"/>`
+            : ''; // keep cute ears/antennae fully visible for 'explorer' when customizing! Actually show explorer cap cleanly when chosen:
 
   const glassesLayer =
     p.glasses === 'bulat'
-      ? `<circle cx="79" cy="69" r="9.5" fill="rgba(186,230,253,0.45)" stroke="#78350f" stroke-width="3"/><circle cx="101" cy="69" r="9.5" fill="rgba(186,230,253,0.45)" stroke="#78350f" stroke-width="3"/><line x1="88.5" y1="69" x2="91.5" y2="69" stroke="#78350f" stroke-width="3"/>`
+      ? `<circle cx="82" cy="70" r="12" fill="rgba(186,230,253,0.35)" stroke="#78350f" stroke-width="3"/><circle cx="105" cy="70" r="12" fill="rgba(186,230,253,0.35)" stroke="#78350f" stroke-width="3"/>`
       : p.glasses === 'hitam'
-        ? `<rect x="69" y="61" width="19" height="14" rx="5" fill="#0f172a" stroke="#334155" stroke-width="2"/><rect x="92" y="61" width="19" height="14" rx="5" fill="#0f172a" stroke="#334155" stroke-width="2"/><line x1="88" y1="67" x2="92" y2="67" stroke="#0f172a" stroke-width="3"/>`
+        ? `<rect x="70" y="61" width="22" height="16" rx="6" fill="#0f172a" stroke="#334155" stroke-width="2"/><rect x="94" y="61" width="22" height="16" rx="6" fill="#0f172a" stroke="#334155" stroke-width="2"/>`
         : p.glasses === 'goggle'
-          ? `<rect x="60" y="63" width="58" height="8" rx="4" fill="#78350f" stroke="#3b1e0a" stroke-width="1.6"/><circle cx="79" cy="68" r="10" fill="rgba(56,189,248,0.65)" stroke="#fbbf24" stroke-width="3.4"/><circle cx="101" cy="68" r="10" fill="rgba(56,189,248,0.65)" stroke="#fbbf24" stroke-width="3.4"/>`
+          ? `<rect x="55" y="64" width="66" height="8" rx="4" fill="#78350f" stroke="#3b1e0a" stroke-width="1.6"/><circle cx="82" cy="70" r="11.5" fill="rgba(56,189,248,0.55)" stroke="#fbbf24" stroke-width="3.2"/><circle cx="105" cy="70" r="11.5" fill="rgba(56,189,248,0.55)" stroke="#fbbf24" stroke-width="3.2"/>`
           : p.glasses === 'bintang'
-            ? `<polygon points="79,57 82,65 90,66 84,71 86,79 79,75 72,79 74,71 68,66 76,65" fill="rgba(236,72,153,0.75)" stroke="#3b1e0a" stroke-width="1.8"/><polygon points="101,57 104,65 112,66 106,71 108,79 101,75 94,79 96,71 90,66 98,65" fill="rgba(236,72,153,0.75)" stroke="#3b1e0a" stroke-width="1.8"/>`
+            ? `<polygon points="82,56 85,65 95,66 87,72 90,81 82,76 74,81 77,72 69,66 79,65" fill="rgba(236,72,153,0.72)" stroke="#3b1e0a" stroke-width="1.8"/><polygon points="105,56 108,65 118,66 110,72 113,81 105,76 97,81 100,72 92,66 102,65" fill="rgba(236,72,153,0.72)" stroke="#3b1e0a" stroke-width="1.8"/>`
             : '';
 
   const mouthLayer =
     p.mouth === 'seringai'
-      ? `<path d="M81 84q10 6 19-6" fill="none" stroke="#3b1e0a" stroke-width="2.6" stroke-linecap="round"/>`
-      : p.mouth === 'kumis'
-        ? `<path d="M90 83c-5-6-15-5-17 4 5 1 11 1 17-4 6 5 12 5 17 4-2-9-12-10-17-4z" fill="#451a03" stroke="#1e1b4b" stroke-width="1.6"/>`
-        : p.mouth === 'masker'
-          ? `<path d="M73 78h34v13q-17 10-34 0z" fill="#334155" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/><path d="M78 84h24" stroke="#94a3b8" stroke-width="1.8"/>`
-          : p.mouth === 'permen'
-            ? `<path d="M83 84q7 4 14 0" fill="none" stroke="#3b1e0a" stroke-width="2.2" stroke-linecap="round"/><line x1="94" y1="84" x2="112" y2="90" stroke="#fde68a" stroke-width="3"/><circle cx="114" cy="91" r="6" fill="#f43f5e" stroke="#3b1e0a" stroke-width="2"/>`
-            : `<path d="M82 82q8 9 16 0" fill="#fb7185" stroke="#3b1e0a" stroke-width="2.2" stroke-linecap="round"/>`;
+      ? `<path d="M77 92q16 6 29-7" fill="none" stroke="#3b1e0a" stroke-width="2.8" stroke-linecap="round"/>`
+      : p.mouth === 'kaget'
+        ? `<ellipse cx="95" cy="91" rx="6.5" ry="7.8" fill="#fb7185" stroke="#3b1e0a" stroke-width="2.4"/>`
+        : p.mouth === 'lidah'
+          ? `<path d="M76 89q16 12 28-1" fill="none" stroke="#3b1e0a" stroke-width="2.6" stroke-linecap="round"/><path d="M89 93v7a4.5 4.5 0 0 0 9 0v-7z" fill="#fb7185" stroke="#3b1e0a" stroke-width="2"/>`
+          : p.mouth === 'kucing_w'
+            ? `<path d="M79 90q8 9 14 0q8 9 14 0" fill="none" stroke="#3b1e0a" stroke-width="2.8" stroke-linecap="round"/>`
+            : p.mouth === 'kumis'
+              ? `<path d="M93 88c-5-6-15-5-17 4 5 1 11 1 17-4 6 5 12 5 17 4-2-9-12-10-17-4z" fill="#451a03" stroke="#1e1b4b" stroke-width="1.6"/>`
+              : p.mouth === 'masker'
+                ? `<path d="M72 82h40v13q-20 11-40 0z" fill="#334155" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>`
+                : p.mouth === 'permen'
+                  ? `<path d="M79 90q12 6 22 0" fill="none" stroke="#3b1e0a" stroke-width="2.4" stroke-linecap="round"/><line x1="99" y1="90" x2="118" y2="95" stroke="#fde68a" stroke-width="3"/><circle cx="120" cy="95.5" r="6" fill="#f43f5e" stroke="#3b1e0a" stroke-width="2"/>`
+                  : `<path d="M73 89q18 14 34-2" fill="none" stroke="#3b1e0a" stroke-width="2.8" stroke-linecap="round"/>`;
 
   return `<svg width="${size}" height="${size}" viewBox="0 0 185 185" aria-label="Karakter Semut">
     <defs>
-      <radialGradient id="${gradId}" cx="35%" cy="28%" r="72%">
+      <radialGradient id="${gradId}" cx="36%" cy="30%" r="72%">
         <stop offset="0%" stop-color="#fff7ed" stop-opacity="0.72"/>
-        <stop offset="32%" stop-color="${p.bodyColor}"/>
-        <stop offset="100%" stop-color="#451a03" stop-opacity="0.92"/>
+        <stop offset="30%" stop-color="${p.bodyColor}"/>
+        <stop offset="100%" stop-color="#4a1d06" stop-opacity="0.9"/>
       </radialGradient>
     </defs>
-    ${topLv >= 3 ? `<circle cx="90" cy="96" r="68" fill="${aura.color}" opacity="0.16"/><circle cx="90" cy="96" r="64" fill="none" stroke="${aura.color}" stroke-width="4" stroke-dasharray="10 6" opacity="0.88"/>` : ''}
-    <!-- Ground shadow -->
-    <ellipse cx="90" cy="164" rx="46" ry="10" fill="rgba(45,25,10,0.3)"/>
+    ${topLv >= 3 ? `<circle cx="90" cy="98" r="68" fill="${aura.color}" opacity="0.16"/><circle cx="90" cy="98" r="64" fill="none" stroke="${aura.color}" stroke-width="4" stroke-dasharray="10 6" opacity="0.88"/>` : ''}
+    <!-- Glowing oval ground shadow/pad -->
+    <ellipse cx="90" cy="164" rx="46" ry="10" fill="rgba(45,25,10,0.28)"/>
     <!-- Companion Pet -->
-    ${p.pet !== 'none' ? `<g transform="translate(14,22)">
+    ${p.pet !== 'none' ? `<g transform="translate(12,20)">
       <ellipse cx="14" cy="12" rx="8" ry="4.5" transform="rotate(-30 14 12)" fill="#e0f2fe" stroke="#3b1e0a" stroke-width="1.6"/>
       <circle cx="20" cy="23" r="12" fill="${petDef.color}" stroke="#3b1e0a" stroke-width="2.4"/>
       <circle cx="23" cy="20" r="3" fill="#fff"/><circle cx="24" cy="20" r="1.5" fill="#0f172a"/>
     </g>` : ''}
-    <!-- Back Wings -->
-    ${p.wing !== 'none' ? `<path d="M72 104C42 72 22 86 38 118c7 14 24 8 34-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.94"/><path d="M108 104c30-32 50-18 34 14-7 14-24 8-34-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.94"/>` : ''}
-    <!-- Glossy Striped Ant Abdomen peeking behind waist -->
-    <ellipse cx="60" cy="123" rx="19" ry="15" transform="rotate(-18 60 123)" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.8"/>
-    <path d="M51 112q6 10 2 22M60 110q6 10 2 24" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
-    <!-- Left Arm (behind body side) -->
-    <path d="M68 104Q53 114 58 128" fill="none" stroke="#3b1e0a" stroke-width="10" stroke-linecap="round"/>
-    <path d="M68 104Q53 114 58 128" fill="none" stroke="${p.bodyColor}" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="59" cy="130" r="7" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.4"/>
-    <!-- Real Bipedal Legs wearing Pants/Celana + Boots! -->
-    <rect x="72" y="132" width="14" height="24" rx="5" fill="${pants.color}" stroke="#3b1e0a" stroke-width="2.6"/>
-    <rect x="92" y="132" width="14" height="24" rx="5" fill="${pants.color}" stroke="#3b1e0a" stroke-width="2.6"/>
-    <rect x="72" y="138" width="14" height="5" fill="${pants.trim}" opacity="0.85"/>
-    <rect x="92" y="138" width="14" height="5" fill="${pants.trim}" opacity="0.85"/>
-    <ellipse cx="77" cy="158" rx="11" ry="6.5" fill="#3b1e0a" stroke="#1e1b4b" stroke-width="1.5"/>
-    <ellipse cx="101" cy="158" rx="11" ry="6.5" fill="#3b1e0a" stroke="#1e1b4b" stroke-width="1.5"/>
-    <ellipse cx="75" cy="156" rx="4" ry="2" fill="#94a3b8" opacity="0.6"/>
-    <ellipse cx="99" cy="156" rx="4" ry="2" fill="#94a3b8" opacity="0.6"/>
-    <!-- Armored Zirah / Baju Torso + Shoulder Pauldrons -->
-    <path d="M67 98h44l5 37H62z" fill="${armor.color}" stroke="#3b1e0a" stroke-width="3" stroke-linejoin="round"/>
-    <ellipse cx="66" cy="102" rx="10" ry="7.5" transform="rotate(-18 66 102)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.6"/>
-    <ellipse cx="112" cy="102" rx="10" ry="7.5" transform="rotate(18 112 102)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.6"/>
-    <polygon points="89,102 95,109 89,116 83,109" fill="${armor.trim}" stroke="#3b1e0a" stroke-width="1.8"/>
-    <rect x="64" y="122" width="50" height="8" rx="3" fill="${armor.trim}" stroke="#3b1e0a" stroke-width="2.2"/>
-    <circle cx="89" cy="126" r="4" fill="#fde047" stroke="#3b1e0a" stroke-width="1.6"/>
-    <!-- Right Arm holding Equipped Weapon in Hand! -->
-    <path d="M111 105Q126 112 128 122" fill="none" stroke="#3b1e0a" stroke-width="10" stroke-linecap="round"/>
-    <path d="M111 105Q126 112 128 122" fill="none" stroke="${p.bodyColor}" stroke-width="6" stroke-linecap="round"/>
-    <g transform="translate(115,92) rotate(-14)">
-      <rect x="4" y="14" width="38" height="14" rx="6" fill="${weapon.color}" stroke="#3b1e0a" stroke-width="2.8"/>
-      <rect x="33" y="11" width="11" height="20" rx="4" fill="${weapon.accent}" stroke="#3b1e0a" stroke-width="2.4"/>
-      <ellipse cx="18" cy="18" rx="6" ry="2.2" fill="#fff" opacity="0.45"/>
+    <!-- Wings -->
+    ${p.wing !== 'none' ? `<path d="M74 114C42 82 22 96 38 128c8 12 24 8 36-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.92"/><path d="M106 114c28-32 48-18 32 14-7 12-22 8-32-6z" fill="${wingDef.color}" stroke="#3b1e0a" stroke-width="2.6" opacity="0.92"/>` : ''}
+    <!-- Cute Pointed Striped Abdomen peeking up behind hip -->
+    <path d="M84 134C64 148 48 134 50 118c10 2 22 6 34 16z" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M62 123q-2 10 4 17M71 127q-2 9 4 15" fill="none" stroke="rgba(59,30,10,0.35)" stroke-width="2"/>
+    <!-- Bent Legs wearing Pants/Celana + BIG Plump Rounded Feet! -->
+    <rect x="74" y="138" width="12" height="17" rx="5" fill="${pants.color}" stroke="#3b1e0a" stroke-width="2.5"/>
+    <rect x="92" y="138" width="12" height="17" rx="5" fill="${pants.color}" stroke="#3b1e0a" stroke-width="2.5"/>
+    <ellipse cx="83" cy="158" rx="14" ry="8.2" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.6"/>
+    <ellipse cx="105" cy="156" rx="14" ry="8.2" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.6"/>
+    <!-- Armored Zirah / Torso (slim cute waist like classic ant hero!) -->
+    <path d="M72 106h34l4 33H68z" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.8" stroke-linejoin="round"/>
+    <ellipse cx="70" cy="110" rx="8.5" ry="6" transform="rotate(-16 70 110)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.4"/>
+    <ellipse cx="108" cy="110" rx="8.5" ry="6" transform="rotate(16 108 110)" fill="${armor.color}" stroke="#3b1e0a" stroke-width="2.4"/>
+    <rect x="70" y="126" width="38" height="7" rx="2.5" fill="${armor.trim}" stroke="#3b1e0a" stroke-width="2"/>
+    <!-- Weapon peek on right side -->
+    <g transform="translate(110,108) rotate(-12)">
+      <rect x="4" y="10" width="34" height="12" rx="5" fill="${weapon.color}" stroke="#3b1e0a" stroke-width="2.5"/>
+      <rect x="30" y="8" width="10" height="16" rx="3.5" fill="${weapon.accent}" stroke="#3b1e0a" stroke-width="2.2"/>
     </g>
-    <circle cx="127" cy="122" r="7" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.4"/>
-    <!-- Glossy Sculpted Head + Twin Curved Antennae -->
-    <path d="M79 44Q71 21 57 25" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
-    <path d="M99 44Q107 20 121 25" fill="none" stroke="#3b1e0a" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="57" cy="25" r="4.5" fill="${p.bodyColor}" stroke="#3b1e0a" stroke-width="2"/>
-    <circle cx="121" cy="25" r="4.5" fill="${p.bodyColor}" stroke="#3b1e0a" stroke-width="2"/>
-    <ellipse cx="89" cy="68" rx="30" ry="27" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="3"/>
-    <ellipse cx="77" cy="53" rx="9" ry="5" transform="rotate(-24 77 53)" fill="#fff" opacity="0.45"/>
-    <!-- Hat -->
+    <!-- Cute Chubby Bent Arms & Fists posed forward! -->
+    <path d="M77 116Q92 128 100 124" fill="none" stroke="#3b1e0a" stroke-width="11" stroke-linecap="round"/>
+    <path d="M77 116Q92 128 100 124" fill="none" stroke="${p.bodyColor}" stroke-width="6.5" stroke-linecap="round"/>
+    <ellipse cx="104" cy="127" rx="9" ry="7.5" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.5"/>
+    <path d="M104 112Q116 122 114 128" fill="none" stroke="#3b1e0a" stroke-width="10" stroke-linecap="round"/>
+    <path d="M104 112Q116 122 114 128" fill="none" stroke="${p.bodyColor}" stroke-width="5.8" stroke-linecap="round"/>
+    <ellipse cx="116" cy="128" rx="8" ry="7" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="2.5"/>
+    <!-- Customizable Ears / Club Antennae behind/on top of head -->
+    ${renderEarsLayer(p.earStyle ?? 'pentol', p.bodyColor, 87, 45)}
+    <!-- Big Cute 3/4 Bean-Shaped Glossy Head -->
+    <path d="M56 76C54 50 68 42 90 42c24 0 34 12 34 26 6 2 8 10 5 18-4 12-18 22-40 22-22 0-32-12-33-32z" fill="url(#${gradId})" stroke="#3b1e0a" stroke-width="3"/>
+    <!-- Glossy forehead & cheek specular highlights -->
+    <ellipse cx="67" cy="60" rx="6.5" ry="4" transform="rotate(-28 67 60)" fill="#fff" opacity="0.5"/>
+    <ellipse cx="63" cy="79" rx="5.5" ry="3.5" fill="#fff" opacity="0.32"/>
+    <!-- Hat (only overrides top when non-explorer or show explorer brim cleanly) -->
     ${hatSvgLayer}
-    <!-- Expressive Eyes -->
-    <ellipse cx="79" cy="69" rx="8.2" ry="9.5" fill="#fff" stroke="#3b1e0a" stroke-width="2"/>
-    <ellipse cx="101" cy="69" rx="8.2" ry="9.5" fill="#fff" stroke="#3b1e0a" stroke-width="2"/>
-    <circle cx="81" cy="70" r="4.2" fill="#0f172a"/><circle cx="79" cy="67" r="1.8" fill="#fff"/>
-    <circle cx="103" cy="70" r="4.2" fill="#0f172a"/><circle cx="101" cy="67" r="1.8" fill="#fff"/>
-    <ellipse cx="67" cy="78" rx="5" ry="3" fill="#fb7185" opacity="0.55"/>
-    <ellipse cx="111" cy="78" rx="5" ry="3" fill="#fb7185" opacity="0.55"/>
-    <!-- Glasses & Mouth -->
+    <!-- Customizable Eyes (close-set big glossy oval cartoon eyes!) -->
+    ${renderEyesLayer(p.eyeStyle ?? 'besar', 82, 70, 105, 70)}
+    <!-- Glasses -->
     ${glassesLayer}
+    <!-- Cheek blush -->
+    <ellipse cx="69" cy="86" rx="5" ry="3" fill="#fb7185" opacity="0.48"/>
+    <ellipse cx="115" cy="84" rx="5" ry="3" fill="#fb7185" opacity="0.48"/>
+    <!-- Mouth -->
     ${mouthLayer}
   </svg>`;
 }

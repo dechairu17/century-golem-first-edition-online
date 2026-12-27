@@ -299,6 +299,8 @@ export interface MatchResult {
   rewardGems?: number;
   rewardStones?: MaterialId[];
   rewardXp?: number;
+  leveledUp?: boolean;
+  newLevel?: number;
   isBossBattle?: boolean;
   stageNum?: number;
 }

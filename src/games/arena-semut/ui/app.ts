@@ -60,11 +60,13 @@ import {
   buyWing,
   claimDailyCheckin,
   fuseStones,
+  grantXp,
   loadProfile,
   performForge,
   saveProfile,
   smeltMaterial,
   socketGem,
+  xpNeededForLevel,
 } from '../game/profile';
 import { arenaSfx, isArenaMuted, setArenaMuted } from '../game/sound';
 import { ArenaMultiplayer, normalizeRoomCode } from '../net/multiplayer';
@@ -1358,6 +1360,7 @@ export class ArenaSemutApp {
       let rewardGems = 0;
       let rewardStones: MaterialId[] = [];
       let rewardXp = 0;
+      let leveledUp = false;
       const myTeam = this.isOnline
         ? (this.ants.find((a) => a.id === this.myPlayerId)?.team ?? 0)
         : 0;
@@ -1367,15 +1370,18 @@ export class ArenaSemutApp {
         rewardGems = st ? st.rewardGems : (this.onlineMode === '2v2' ? 22 : 14);
         rewardXp = st ? st.rewardXp : 55;
         rewardStones = st ? [...st.rewardStones] : ['stone_1', 'stone_2'];
-        addReward(this.profile, rewardCoins, rewardGems, rewardXp, rewardStones, this.isBossBattle, this.activeStage ?? undefined);
+        leveledUp = addReward(this.profile, rewardCoins, rewardGems, rewardXp, rewardStones, this.isBossBattle, this.activeStage ?? undefined).leveledUp;
       } else {
         rewardCoins = 45; rewardGems = 5; rewardXp = 22; rewardStones = ['stone_1'];
         this.profile.coins += rewardCoins; this.profile.gems += rewardGems; this.profile.matchesPlayed += 1;
-        addMaterial(this.profile, 'stone_1', 1); saveProfile(this.profile);
+        addMaterial(this.profile, 'stone_1', 1);
+        leveledUp = grantXp(this.profile, rewardXp).leveledUp;
+        saveProfile(this.profile);
       }
       this.matchResult = {
         winningTeam, winnerNames: winningTeam === 'draw' ? [] : this.ants.filter((a) => a.team === winningTeam).map((a) => a.name),
-        turns: this.turnNumber, rewardCoins, rewardGems, rewardStones, rewardXp, isBossBattle: this.isBossBattle, stageNum: this.activeStage ?? undefined,
+        turns: this.turnNumber, rewardCoins, rewardGems, rewardStones, rewardXp, leveledUp, newLevel: this.profile.level,
+        isBossBattle: this.isBossBattle, stageNum: this.activeStage ?? undefined,
       };
       this.render();
       return true;
@@ -1989,7 +1995,12 @@ export class ArenaSemutApp {
             <div style="font-size:46px">🏆</div>
             <h2 style="font-family:'Baloo 2',sans-serif">${this.matchResult.winningTeam === 'draw' ? 'Seri!' : `${esc(this.matchResult.winnerNames.join(' & '))} Menang!`}</h2>
             <p class="modal-sub">Selesai dalam ${this.matchResult.turns} giliran.</p>
-            ${this.matchResult.rewardCoins ? `<div class="as-toast" style="margin:0 0 12px">🎁 +${this.matchResult.rewardCoins} Koin · +${this.matchResult.rewardGems ?? 0} Bintang Madu · +${this.matchResult.rewardXp ?? 0} XP${this.matchResult.rewardStones?.length ? `<br>Bahan: ${this.matchResult.rewardStones.map((id) => MATERIAL_CATALOG[id].name).join(', ')}` : ''}</div>` : ''}
+            ${this.matchResult.leveledUp ? `<div class="as-lvup-banner">🎉 NAIK LEVEL ke LV.${this.matchResult.newLevel ?? this.profile.level}! (+55 HP · +4 ATK · +3 DEF · +140 Koin · +18 Bintang Madu · +1 Batu Lv.2)</div>` : ''}
+            ${this.matchResult.rewardCoins ? `<div class="as-toast" style="margin:0 0 10px">🎁 +${this.matchResult.rewardCoins} Koin · +${this.matchResult.rewardGems ?? 0} Bintang Madu · +${this.matchResult.rewardXp ?? 0} EXP${this.matchResult.rewardStones?.length ? `<br>Bahan: ${this.matchResult.rewardStones.map((id) => MATERIAL_CATALOG[id].name).join(', ')}` : ''}</div>` : ''}
+            <div class="as-xp-bar" style="width:100%;margin:0 0 12px">
+              <div class="as-xp-fill" style="width:${Math.min(100, (this.profile.xp / xpNeededForLevel(this.profile.level)) * 100)}%"></div>
+              <span class="as-xp-lbl">LV.${this.profile.level} · EXP ${this.profile.xp} / ${xpNeededForLevel(this.profile.level)}</span>
+            </div>
             <div class="modal-actions" style="justify-content:center;gap:10px">
               <button class="as-btn-soft" data-as="leave-game">⬅ Pulau Utama</button>
               <button class="as-btn-primary" data-as="rematch">🔄 Main Lagi</button>

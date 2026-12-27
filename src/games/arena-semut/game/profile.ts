@@ -146,6 +146,23 @@ export function addMaterial(p: PlayerProfile, id: MaterialId, qty = 1): void {
   p.materials[id] = Math.max(0, (p.materials[id] ?? 0) + qty);
 }
 
+export function grantXp(
+  p: PlayerProfile,
+  xp: number,
+): { leveledUp: boolean; levelUps: number } {
+  p.xp += Math.max(0, Math.round(xp));
+  let levelUps = 0;
+  while (p.xp >= xpNeededForLevel(p.level)) {
+    p.xp -= xpNeededForLevel(p.level);
+    p.level += 1;
+    p.coins += 140;
+    p.gems += 18;
+    addMaterial(p, 'stone_2', 1);
+    levelUps += 1;
+  }
+  return { leveledUp: levelUps > 0, levelUps };
+}
+
 export function addReward(
   p: PlayerProfile,
   coins: number,
@@ -154,27 +171,18 @@ export function addReward(
   stones: MaterialId[] = [],
   isBossWin = false,
   stageNum?: number,
-): { leveledUp: boolean } {
+): { leveledUp: boolean; levelUps: number } {
   p.coins += coins;
   p.gems += gems;
-  p.xp += xp;
   p.wins += 1;
   p.matchesPlayed += 1;
   for (const s of stones) addMaterial(p, s, 1);
   if (isBossWin) p.bossWins += 1;
   if (stageNum && stageNum > p.expeditionCleared) p.expeditionCleared = stageNum;
 
-  let leveledUp = false;
-  while (p.xp >= xpNeededForLevel(p.level)) {
-    p.xp -= xpNeededForLevel(p.level);
-    p.level += 1;
-    p.coins += 140;
-    p.gems += 18;
-    addMaterial(p, 'stone_2', 1);
-    leveledUp = true;
-  }
+  const res = grantXp(p, xp);
   saveProfile(p);
-  return { leveledUp };
+  return res;
 }
 
 function spend(p: PlayerProfile, currency: CurrencyKind, price: number): boolean {

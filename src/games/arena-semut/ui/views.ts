@@ -245,6 +245,10 @@ export function renderIslandHub(s: ViewState): string {
               <span class="as-cp-pill">CP ${st.combatPower}</span>
             </div>
             <div class="as-currency-row">${currencyBar(s.profile)}</div>
+            <div class="as-xp-bar" title="Menang/kalah memberi EXP. Tiap naik level: +55 HP, +4 ATK, +3 DEF, +140 Koin, +18 Bintang Madu, +1 Batu Tempa Lv.2">
+              <div class="as-xp-fill" style="width:${Math.min(100, (s.profile.xp / xpNeededForLevel(s.profile.level)) * 100)}%"></div>
+              <span class="as-xp-lbl">LV.${s.profile.level} · EXP ${s.profile.xp} / ${xpNeededForLevel(s.profile.level)}</span>
+            </div>
           </div>
         </div>
 
@@ -696,6 +700,10 @@ export function renderBag(s: ViewState): string {
           <div>Daya Juang: <b style="color:#ea580c">${st.combatPower}</b></div>
           <div>EXP: <b>${s.profile.xp}/${xpNeededForLevel(s.profile.level)}</b></div>
         </div>
+      </div>
+      <div class="as-xp-bar" style="width:100%" title="Tiap naik level: +55 HP, +4 ATK, +3 DEF, +140 Koin, +18 Bintang Madu, +1 Batu Tempa Lv.2">
+        <div class="as-xp-fill" style="width:${Math.min(100, (s.profile.xp / xpNeededForLevel(s.profile.level)) * 100)}%"></div>
+        <span class="as-xp-lbl">EXP ${s.profile.xp} / ${xpNeededForLevel(s.profile.level)} menuju LV.${s.profile.level + 1}</span>
       </div>
 
       <div class="as-sheet-stats">

@@ -1536,7 +1536,10 @@
 
 /* ==================== CLASSIC FULL-SCREEN BATTLE HUD (IMAGE 2 LAYOUT) ==================== */
 .as-battle-page {
-  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  box-sizing: border-box;
   background: #140b06;
   display: flex;
   flex-direction: column;
@@ -1548,7 +1551,8 @@
 
 .as-battle-frame {
   position: relative;
-  width: min(1280px, 100%);
+  width: min(1280px, calc(100vw - 12px), calc((100vh - 116px) * (1200 / 680)));
+  max-height: calc(100vh - 12px);
   border-radius: 14px;
   overflow: hidden;
   border: 3px solid #c9922c;
@@ -1561,7 +1565,8 @@
 .as-b-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1200 / 620;
+  aspect-ratio: 1200 / 680;
+  min-height: 0;
   background: #1a120c;
   touch-action: none;
   user-select: none;

@@ -1656,18 +1656,6 @@ export class ArenaSemutApp {
     ctx.fillStyle = armor.trim; ctx.fillRect(-7, -15, 17, 3.5);
     ctx.beginPath(); ctx.ellipse(-6, -24, 5.8, 4.2, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Arm & Weapon held in hand!
-    ctx.save(); ctx.translate(4, -22);
-    const rad = (a.angle * Math.PI) / 180;
-    ctx.rotate(-rad);
-    ctx.fillStyle = wDef.color; ctx.strokeStyle = a.powActive ? '#fde047' : '#3b1e0a'; ctx.lineWidth = a.powActive ? 3 : 2.2;
-    ctx.beginPath(); ctx.roundRect(2, -5.5, 25, 11, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = a.powActive ? '#ec4899' : wDef.accent; ctx.fillRect(20, -6.5, 7, 13);
-    // Hand gripping cannon
-    ctx.fillStyle = a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(4, 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-
     // Customizable Ears / Club Antennae on top of head
     ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2.2;
     if (a.earStyle === 'kelinci') {
@@ -1779,29 +1767,77 @@ export class ArenaSemutApp {
       ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(8, -26, 3.8, 0.1, Math.PI - 0.1); ctx.stroke();
     }
 
+    // Foreground Arm & Weapon drawn IN FRONT of head/body so barrel direction is unmistakably visible!
+    ctx.save(); ctx.translate(5, -20);
+    const rad = (a.angle * Math.PI) / 180;
+    ctx.rotate(-rad);
+    ctx.fillStyle = wDef.color; ctx.strokeStyle = a.powActive ? '#fde047' : '#3b1e0a'; ctx.lineWidth = a.powActive ? 3 : 2.4;
+    ctx.beginPath(); ctx.roundRect(0, -5.5, 29, 11, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = a.powActive ? '#ec4899' : wDef.accent; ctx.fillRect(22, -6.5, 7.5, 13);
+    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.ellipse(29, 0, 2, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+    // Hand gripping cannon
+    ctx.fillStyle = a.color; ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(2, 2, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
     ctx.restore(); ctx.restore();
 
-    // HP Bar & Name
-    const bw = 56; const ratio = Math.max(0, a.hp / a.maxHp);
-    ctx.fillStyle = '#3b1e0a'; ctx.beginPath(); ctx.roundRect(a.x - bw / 2, a.y - 62, bw, 8, 4); ctx.fill();
-    ctx.fillStyle = a.team === 0 ? '#ef4444' : '#0ea5e9';
-    if (ratio > 0) { ctx.beginPath(); ctx.roundRect(a.x - bw / 2 + 1.5, a.y - 60.5, Math.max(3, (bw - 3) * ratio), 5, 2.5); ctx.fill(); }
-    ctx.font = '800 11px "Nunito", sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5;
-    const label = a.forgeLevel > 0 ? `${a.name} +${a.forgeLevel}` : a.name;
-    ctx.strokeText(label, a.x, a.y - 66); ctx.fillStyle = '#3b1e0a'; ctx.fillText(label, a.x, a.y - 66);
+    // Classic translucent circular Angle Protractor Dial & Direction Pointer (ONLY for YOUR active ant!)
+    const viewer = this.getViewerAnt();
+    const showAngleDial = isActive && viewer && a.id === viewer.id;
+    if (showAngleDial) {
+      ctx.save();
+      ctx.translate(0, -20);
+      // Translucent segmented circular compass ring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 5;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.stroke();
+      // Short golden directional arrow pointer showing exact weapon angle (no long trajectory dots!)
+      const pRad = (a.angle * Math.PI) / 180;
+      const dx = Math.cos(pRad) * a.facing;
+      const dy = -Math.sin(pRad);
+      ctx.save();
+      ctx.translate(dx * 42, dy * 42);
+      ctx.rotate(Math.atan2(dy, dx));
+      ctx.fillStyle = a.powActive ? '#ec4899' : '#fde047';
+      ctx.strokeStyle = '#3b1e0a'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -6); ctx.lineTo(-3, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
 
-    // Styled Floating Chat Bubble!
+    // Name only (floating HP bar in world removed — top HUD keeps team HP bars cleanly!)
+    // Fixed coordinate bug: uses local (0, ...) because ctx.translate(a.x, a.y) is still active!
+    ctx.font = '800 11.5px "Nunito", sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#1e130c'; ctx.lineWidth = 3.5;
+    const label = a.forgeLevel > 0 ? `${a.name} +${a.forgeLevel}` : a.name;
+    ctx.strokeText(label, 0, -64); ctx.fillStyle = a.team === 0 ? '#fde047' : '#bae6fd'; ctx.fillText(label, 0, -64);
+
+    // Classic angle readout badge right beneath feet for YOUR active ant!
+    if (showAngleDial) {
+      ctx.font = '800 14px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1e130c'; ctx.lineWidth = 4;
+      ctx.strokeText(`${Math.round(a.angle)}°`, 0, 18);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`${Math.round(a.angle)}°`, 0, 18);
+    }
+
+    // Styled Floating Chat Bubble (fixed local x=0!)
     if (a.chatText && (a.chatTimer ?? 0) > 0) {
       const b = BUBBLE_CATALOG[a.bubble ?? 'klasik'];
       ctx.font = '800 12.5px "Baloo 2", sans-serif';
       const tw = Math.min(200, Math.max(54, ctx.measureText(a.chatText).width + 22));
-      const bx = a.x - tw / 2;
-      const by = a.y - 108;
+      const bx = -tw / 2;
+      const by = -112;
       ctx.fillStyle = b.bg; ctx.strokeStyle = b.border; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.roundRect(bx, by, tw, 28, 12); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(a.x - 6, by + 28); ctx.lineTo(a.x, by + 35); ctx.lineTo(a.x + 6, by + 28); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, by + 28); ctx.lineTo(0, by + 35); ctx.lineTo(6, by + 28); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = b.text; ctx.textAlign = 'center';
-      ctx.fillText(a.chatText.slice(0, 26), a.x, by + 18.5);
+      ctx.fillText(a.chatText.slice(0, 26), 0, by + 18.5);
     }
 
     ctx.restore();

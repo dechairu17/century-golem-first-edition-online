@@ -19,7 +19,9 @@ import {
   WING_CATALOG,
   calcEquipmentStats,
   calcForgeSuccessRate,
+  calcSocketBonus,
   forgeCoinCost,
+  getTierCrestMeta,
   starsText,
 } from '../game/catalog';
 import { todayStamp, xpNeededForLevel } from '../game/profile';
@@ -105,6 +107,55 @@ function currencyBar(p: PlayerProfile): string {
   return `
     <span class="as-cur-badge" title="Koin Emas">${currencyIcon('gold', 18)} ${p.coins.toLocaleString('id-ID')}</span>
     <span class="as-cur-badge" title="Bintang Madu (Mata Uang Spesial)">${currencyIcon('gem', 18)} ${p.gems.toLocaleString('id-ID')}</span>
+  `;
+}
+
+function renderGearTooltip(p: PlayerProfile, kind: 'weapon' | 'armor'): string {
+  const isW = kind === 'weapon';
+  const lv = isW
+    ? (p.weaponLevels[p.equippedWeapon] ?? 0)
+    : (p.armorLevels[p.equippedArmor] ?? 0);
+  const meta = getTierCrestMeta(lv);
+  const sockets = calcSocketBonus(
+    isW ? p.weaponSockets[p.equippedWeapon] : p.armorSockets[p.equippedArmor],
+  );
+  const base = isW ? WEAPON_CATALOG[p.equippedWeapon] : ARMOR_CATALOG[p.equippedArmor];
+  const bonusAtk = (isW ? Math.round(base.atk * lv * 0.11) : 0) + sockets.atk;
+  const bonusDef = (!isW ? Math.round(base.def * lv * 0.12) : 0) + sockets.def;
+  const bonusHp = (!isW ? Math.round(base.hp * lv * 0.08) : 0) + sockets.hp;
+  const stars = Array.from({ length: 12 }, (_, i) =>
+    `<span class="${i < lv ? 'as-tt-star-on' : 'as-tt-star-off'}">★</span>`,
+  ).join('');
+
+  return `
+    <div class="as-gear-tooltip">
+      <div class="as-tt-top">
+        <div>
+          <div class="as-tt-name" style="color:${meta.rarityColor}">${base.name}${lv > 0 ? ` +${lv}` : ''}</div>
+          <div class="as-tt-stars">${stars}</div>
+          <div class="as-tt-meta">
+            Sifat: <span style="color:${meta.rarityColor}">${meta.rarityName}</span><br>
+            Macam: <span>${isW ? 'Senjata' : 'Zirah / Baju'}</span>
+          </div>
+        </div>
+        <div class="as-crest-badge" title="Tingkat Tempa +${lv} (${meta.tierLabel})">
+          <img src="${meta.img}" alt="Lambang Tingkat ${meta.tierLabel}" class="as-crest-img" />
+          <span class="as-crest-num">${lv}</span>
+          <span class="as-crest-sub">${meta.tierLabel}</span>
+        </div>
+      </div>
+      <div class="as-tt-divider"></div>
+      <div class="as-tt-stats">
+        <span>Serangan: ${base.atk}${bonusAtk > 0 ? ` <b>(+${bonusAtk})</b>` : ''}</span>
+        <span>Pertahanan: ${base.def}${bonusDef > 0 ? ` <b>(+${bonusDef})</b>` : ''}</span>
+        <span>Nyawa: ${base.hp}${bonusHp > 0 ? ` <b>(+${bonusHp})</b>` : ''}</span>
+        <span>Untung: ${base.luck}</span>
+      </div>
+      <div class="as-tt-divider"></div>
+      <div class="as-tt-caps">Bisa Memperkuat / Memadu Permata / Melebur</div>
+      <div class="as-tt-desc">${base.desc}</div>
+      <div class="as-tt-perm">Permanen</div>
+    </div>
   `;
 }
 
@@ -494,6 +545,13 @@ export function renderForge(s: ViewState): string {
         <button class="as-btn-primary" data-as="do-forge" ${curLv >= 12 || s.forgeStones.length === 0 ? 'disabled' : ''}>
           ${curLv >= 12 ? 'Maksimal +12!' : '⚒️ Perkuat Sekarang!'}
         </button>
+        ${renderGearTooltip(s.profile, s.forgeTarget)}
+        <div class="as-tier-gallery">
+          <div class="as-tier-chip"><img src="/art/as_rank_bronze.jpg" alt="Perunggu"/><span>+1–3 Unik</span></div>
+          <div class="as-tier-chip"><img src="/art/as_rank_silver.jpg" alt="Perak"/><span>+4–6 Langka</span></div>
+          <div class="as-tier-chip"><img src="/art/as_rank_gold.jpg" alt="Emas"/><span>+7–9 Epik</span></div>
+          <div class="as-tier-chip"><img src="/art/as_rank_mythic.jpg" alt="Mitos"/><span>+10–12 Mitos</span></div>
+        </div>
       </div>
     `;
   } else if (s.forgeTab === 'fuse') {
@@ -699,6 +757,7 @@ export function renderBag(s: ViewState): string {
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:auto">
           <button class="as-btn-gold" data-as="nav" data-to="forge">⚒️ Pergi ke Bengkel Tempa</button>
         </div>
+        ${renderGearTooltip(s.profile, s.forgeTarget)}
       </div>
     </div>
   `;

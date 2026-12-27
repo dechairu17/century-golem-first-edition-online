@@ -583,6 +583,44 @@ export function calcEquipmentStats(p: PlayerProfile): {
   return { atk, def, maxHp, luck, combatPower, wLevel, aLevel };
 }
 
+export function getTierCrestMeta(level: number): {
+  img: string;
+  tierLabel: string;
+  rarityName: string;
+  rarityColor: string;
+} {
+  if (level >= 10) {
+    return {
+      img: '/art/as_rank_mythic.jpg',
+      tierLabel: 'Legendaris',
+      rarityName: 'Mitos',
+      rarityColor: '#fde047',
+    };
+  }
+  if (level >= 7) {
+    return {
+      img: '/art/as_rank_gold.jpg',
+      tierLabel: 'Epik',
+      rarityName: 'Epik',
+      rarityColor: '#d8b4fe',
+    };
+  }
+  if (level >= 4) {
+    return {
+      img: '/art/as_rank_silver.jpg',
+      tierLabel: 'Langka',
+      rarityName: 'Langka',
+      rarityColor: '#7dd3fc',
+    };
+  }
+  return {
+    img: '/art/as_rank_bronze.jpg',
+    tierLabel: level > 0 ? 'Unik' : 'Dasar',
+    rarityName: level > 0 ? 'Unik' : 'Biasa',
+    rarityColor: level > 0 ? '#fdba74' : '#e2e8f0',
+  };
+}
+
 export function getAuraInfo(level: number): { color: string; label: string } {
   if (level >= 12) return { color: '#ec4899', label: 'Aura Pelangi Legendaris' };
   if (level >= 9) return { color: '#a855f7', label: 'Aura Ungu Mistis' };

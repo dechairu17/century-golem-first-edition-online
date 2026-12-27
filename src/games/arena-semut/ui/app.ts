@@ -1746,8 +1746,8 @@ export class ArenaSemutApp {
           case 'body-color':
             if (el.dataset.color) { this.profile.bodyColor = el.dataset.color; saveProfile(this.profile); this.render(); }
             return;
-          case 'buy-weapon': { const r = buyWeapon(this.profile, el.dataset.id as WeaponItemId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
-          case 'buy-armor': { const r = buyArmor(this.profile, el.dataset.id as ArmorId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-weapon': { const r = buyWeapon(this.profile, el.dataset.id as WeaponItemId); this.forgeTarget = 'weapon'; this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
+          case 'buy-armor': { const r = buyArmor(this.profile, el.dataset.id as ArmorId); this.forgeTarget = 'armor'; this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-pants': { const r = buyPants(this.profile, el.dataset.id as PantsId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-hat': { const r = buyHat(this.profile, el.dataset.id as HatId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }
           case 'buy-glasses': { const r = buyGlasses(this.profile, el.dataset.id as GlassesId); this.setToast(r.msg, !r.ok); if (r.ok) arenaSfx.powerup(); this.render(); return; }

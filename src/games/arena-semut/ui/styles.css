@@ -945,6 +945,176 @@
   border-color: #9d174d;
 }
 
+/* ==================== CLASSIC RPG EQUIPMENT TOOLTIP & AI RANK CREST ==================== */
+.as-gear-tooltip {
+  background: linear-gradient(180deg, rgba(22, 16, 12, 0.96) 0%, rgba(12, 10, 8, 0.98) 100%);
+  border: 2.5px solid #d97706;
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #f8fafc;
+  font-family: 'Nunito', sans-serif;
+  box-shadow:
+    inset 0 0 0 1px rgba(254, 240, 138, 0.25),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.as-tt-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.as-tt-name {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.05;
+  margin-bottom: 2px;
+}
+
+.as-tt-stars {
+  font-size: 12.5px;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.as-tt-star-on {
+  color: #fde047;
+  text-shadow: 0 0 6px rgba(250, 204, 21, 0.85);
+}
+
+.as-tt-star-off {
+  color: rgba(148, 163, 184, 0.3);
+}
+
+.as-tt-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+/* AI-painted Rank Crest Medallion */
+.as-crest-badge {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: #000000;
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.35);
+}
+
+.as-crest-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.as-crest-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  color: #fef08a;
+  -webkit-text-stroke: 2px #3b1e0a;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  line-height: 1;
+}
+
+.as-crest-sub {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #fef08a;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px #000;
+  letter-spacing: 0.04em;
+}
+
+.as-tt-divider {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(253, 224, 71, 0.1), rgba(253, 224, 71, 0.65), rgba(253, 224, 71, 0.1));
+}
+
+.as-tt-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fef3c7;
+}
+
+.as-tt-stats b {
+  color: #4ade80;
+}
+
+.as-tt-caps {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4ade80;
+  line-height: 1.3;
+}
+
+.as-tt-desc {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.as-tt-perm {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fb7185;
+}
+
+.as-tier-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.as-tier-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: #140f0c;
+  border: 2px solid #78350f;
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.as-tier-chip img {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
 /* ==================== EXPEDITION / ARENA LOBBY / QUESTS ==================== */
 .as-stage-grid {
   display: grid;

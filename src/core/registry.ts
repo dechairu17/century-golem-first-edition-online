@@ -70,6 +70,22 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     onlineRoute: '#/play/arena-semut/online/host',
   },
   {
+    id: 'pulau-perintis',
+    title: 'Pulau Perintis',
+    subtitle: 'Strategi & Barter Hex · Kepulauan Tropis',
+    description:
+      'Bangun Pemukiman, Jalan, dan Kota di kepulauan tropis 19 hex modular! Barter hasil panen di 9 pelabuhan, pindahkan Perampok saat dadu 7, klaim Jalan Terpanjang & Tentara Terbesar, dan raih 10 VP pertama!',
+    status: 'live',
+    players: '3–4 Pemain',
+    duration: '25–45 mnt',
+    categories: ['Strategi', 'Keluarga'],
+    features: ['Peta Modular Acak', 'Bot AI (3 Level)', 'Barter & Pelabuhan', 'Online Realtime'],
+    accent: 'linear-gradient(135deg, #0ea5e9 0%, #10b981 55%, #f59e0b 100%)',
+    coverImage: '/art/cover_pulau_perintis.jpg',
+    route: '#/play/pulau-perintis',
+    onlineRoute: '#/play/pulau-perintis/online/host',
+  },
+  {
     id: 'misi-rahasia',
     title: 'Misi Rahasia',
     subtitle: 'Deduksi & Party · Role Tersembunyi',

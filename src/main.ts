@@ -26,7 +26,7 @@ function ensureAmbientMotes() {
 }
 
 let activeGame: GameMountHandle | null = null;
-let activeView: 'hub' | 'century-golem' | 'patchwork' | 'mahjong' | 'arena-semut' = 'hub';
+let activeView: 'hub' | 'century-golem' | 'patchwork' | 'mahjong' | 'arena-semut' | 'pulau-perintis' = 'hub';
 let hub: HubView | null = null;
 
 const auth = new AuthService((snap) => {
@@ -57,6 +57,8 @@ function showHub(updateHash = true) {
         openMahjong(tab ?? 'local');
       } else if (gameId === 'arena-semut') {
         openArenaSemut(tab ?? 'local');
+      } else if (gameId === 'pulau-perintis') {
+        openPulauPerintis(tab ?? 'local');
       }
     });
   }
@@ -185,6 +187,36 @@ async function openArenaSemut(initialTab: 'local' | 'host' | 'join' = 'local') {
   });
 }
 
+async function openPulauPerintis(initialTab: 'local' | 'host' | 'join' = 'local') {
+  if (activeGame) {
+    activeGame.unmount();
+    activeGame = null;
+  }
+  activeView = 'pulau-perintis';
+  document.title = 'Pulau Perintis — Boardgame Digital by dechairu';
+  root!.innerHTML = `<div class="hub-loading">Memuat Pulau Perintis...</div>`;
+
+  const nextHash =
+    initialTab === 'host'
+      ? '#/play/pulau-perintis/online/host'
+      : initialTab === 'join'
+        ? '#/play/pulau-perintis/online/join'
+        : '#/play/pulau-perintis';
+  if (window.location.hash !== nextHash) {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+  }
+
+  const mod = await import('./games/pulau-perintis');
+  activeGame = mod.mountPulauPerintis(root!, {
+    auth,
+    initialTab,
+    onBackToHub: () => {
+      history.replaceState(null, '', window.location.pathname);
+      showHub(true);
+    },
+  });
+}
+
 function routeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash;
@@ -192,6 +224,18 @@ function routeFromUrl() {
   // Backwards compatibility for shared invite links (?room=XXXXX) & legacy auth/online hashes
   if (params.get('room')) {
     openCenturyGolem('join');
+    return;
+  }
+  if (hash === '#/play/pulau-perintis/online/host') {
+    openPulauPerintis('host');
+    return;
+  }
+  if (hash === '#/play/pulau-perintis/online/join') {
+    openPulauPerintis('join');
+    return;
+  }
+  if (hash === '#/play/pulau-perintis') {
+    openPulauPerintis('local');
     return;
   }
   if (hash === '#/play/arena-semut/online/host') {
